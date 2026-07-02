@@ -1,7 +1,7 @@
 # Build o frontend estático (React/Vite) e depois roda o backend (Express + ws), que também
 # serve os arquivos do frontend — um único serviço/porta, sem precisar de CORS ou host separado.
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 
 COPY shared ./shared
@@ -11,7 +11,7 @@ RUN cd frontend && npm ci
 COPY frontend ./frontend
 RUN cd frontend && npm run build
 
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 
