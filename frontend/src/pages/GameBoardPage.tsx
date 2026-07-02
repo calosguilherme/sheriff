@@ -125,7 +125,7 @@ function GameBoardPage({ roomId, playerId, onReturnHome }: Props) {
         isSixPlayerVariant={match.isSixPlayerVariant}
         phaseDeadline={match.phaseDeadline}
       />
-      <div className="game-columns" style={{ gridTemplateColumns: chatVisible ? '220px minmax(0, 1fr) 300px' : '220px minmax(0, 1fr)' }}>
+      <div className="game-columns" style={{ gridTemplateColumns: chatVisible ? '260px minmax(0, 1fr) 300px' : '260px minmax(0, 1fr)' }}>
         <div className="game-columns__rail">
           <PlayerRail
             players={room.players}
