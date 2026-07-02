@@ -1,4 +1,4 @@
-import type { Player, Room } from '../../../shared/game/types.ts';
+import type { MatchAction, Player, Room } from '../../../shared/game/types.ts';
 
 export interface RedactedGoods {
   redacted: true;
@@ -25,6 +25,23 @@ function redactPlayer(player: Player, requestingPlayerId: string, sheriffIds: st
   };
 }
 
+// O histórico de ações (match.actions) guarda o suborno cru nos tipos 'declare' e 'bribe' —
+// assim como o campo Player.bribe, isso só pode ser visto pelo próprio autor e o(s) Xerife/
+// Fiscal(is) da rodada. bribeSettlement (resultado já resolvido) permanece público de propósito.
+function redactAction(action: MatchAction, requestingPlayerId: string, sheriffIds: string[]): MatchAction {
+  if (action.type !== 'declare' && action.type !== 'bribe') {
+    return action;
+  }
+  const canSeeBribe = action.playerId === requestingPlayerId || sheriffIds.includes(requestingPlayerId);
+  if (canSeeBribe || !action.payload || !('bribe' in action.payload)) {
+    return action;
+  }
+  return {
+    ...action,
+    payload: { ...action.payload, bribe: undefined },
+  };
+}
+
 export function serializeRoomForPlayer(room: Room, requestingPlayerId?: string): Room {
   if (!requestingPlayerId) {
     return room;
@@ -43,6 +60,7 @@ export function serializeRoomForPlayer(room: Room, requestingPlayerId?: string):
     currentMatch: {
       ...match,
       players: match.players.map(redact),
+      actions: match.actions.map((action) => redactAction(action, requestingPlayerId, sheriffIds)),
     },
   };
 }

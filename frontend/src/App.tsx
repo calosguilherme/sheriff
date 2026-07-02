@@ -91,10 +91,11 @@ function App() {
     setReconnectCandidate(null);
   };
 
-  const containerMaxWidth = screen === 'match' ? '1400px' : '900px';
+  const containerMaxWidth = screen === 'match' ? '1800px' : '900px';
+  const containerPadding = screen === 'match' ? '0.5rem 0.75rem' : '1rem';
 
   return (
-    <main style={{ maxWidth: containerMaxWidth, margin: '0 auto', padding: '1rem' }}>
+    <main style={{ maxWidth: containerMaxWidth, margin: '0 auto', padding: containerPadding }}>
       <h1 style={{ textAlign: 'center' }}>Sheriff of Nottingham Online</h1>
 
       {reconnectCandidate && (

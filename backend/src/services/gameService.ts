@@ -2,6 +2,7 @@ import type { Bribe, ChatMessage, Declaration, FiscalStance, Good, GamePhase, Ma
 import { getRoomById } from '../models/gameModels.ts';
 import { canStartMatch } from './roomService.ts';
 import {
+  assignPlayerColors,
   buildFiscalPairings,
   buildOfficialDeck,
   calculateFinalScores,
@@ -17,6 +18,7 @@ import { clearAllTimersForMatch, clearTimer, scheduleTimer } from './timerRegist
 
 const TRANSACTION_TIME_LIMIT_MS = 2 * 60 * 1000;
 const VOTE_KICK_TIME_LIMIT_MS = 3 * 60 * 1000;
+const ROUND_END_TIME_LIMIT_MS = 90 * 1000;
 const MAX_CHAT_LENGTH = 500;
 
 interface BribeSettlement {
@@ -73,6 +75,9 @@ function scheduleDeadlineForPhase(room: Room): void {
     case 'inspection':
       delayMs = room.settings.inspectionTimeLimitEnabled ? merchantCount * 60 * 1000 : undefined;
       break;
+    case 'roundEnd':
+      delayMs = ROUND_END_TIME_LIMIT_MS;
+      break;
     default:
       delayMs = undefined;
   }
@@ -122,6 +127,8 @@ function autoResolveExpiredPhase(room: Room, match: Room['currentMatch']): void 
         sheriffDecision(room.id, match.sheriffIds[0], merchant.id, 'letPass', false);
       }
     });
+  } else if (match.phase === 'roundEnd') {
+    endRound(room.id);
   }
 
   autoResolveBots(room.id);
@@ -149,7 +156,11 @@ export function startMatch(roomId: string): { success: boolean; error?: string; 
   // Regra para 6 Participantes (manual página 13-14): ativa automaticamente com 6 jogadores.
   const isSixPlayerVariant = room.players.length === 6;
   const fiscalPairings = isSixPlayerVariant ? buildFiscalPairings(room.players.map((p) => p.id)) : undefined;
-  const sheriffIds = isSixPlayerVariant ? fiscalPairings![0] : [room.players[0].id];
+  const sheriffIds = isSixPlayerVariant
+    ? fiscalPairings![0]
+    : [room.players[Math.floor(Math.random() * room.players.length)].id];
+
+  assignPlayerColors(room.players);
 
   room.players.forEach((p) => {
     p.role = sheriffIds.includes(p.id) ? 'sheriff' : 'merchant';

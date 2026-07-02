@@ -5,7 +5,8 @@ import PlayerRail from '../components/PlayerRail';
 import VoteKickPanel from '../components/VoteKickPanel';
 import ChatPanel from '../components/ChatPanel';
 import DeclarationBoard from '../components/DeclarationBoard';
-import InspectionResultsPanel from '../components/InspectionResultsPanel';
+import HistoryPanel from '../components/HistoryPanel';
+import RoundEndPanel from '../components/RoundEndPanel';
 import MerchantPhasePage from './MerchantPhasePage';
 import SheriffPhasePage from './SheriffPhasePage';
 import GameSummaryPage from './GameSummaryPage';
@@ -104,9 +105,6 @@ function GameBoardPage({ roomId, playerId, onReturnHome }: Props) {
 
   const sheriffs = room.players.filter((item) => match.sheriffIds.includes(item.id));
   const sheriffName = sheriffs.map((s) => `${s.name}${s.isBot ? ' (Bot)' : ''}`).join(' e ') || '—';
-  const hasCurrentRoundActions = match.actions.some(
-    (action) => action.round === match.round && (action.type === 'inspect' || action.type === 'pass'),
-  );
   const totalRounds = match.isSixPlayerVariant
     ? match.fiscalPairings?.length ?? 3
     : room.players.length * match.sheriffRotationsRequired;
@@ -126,27 +124,33 @@ function GameBoardPage({ roomId, playerId, onReturnHome }: Props) {
         sheriffName={sheriffName}
         isSixPlayerVariant={match.isSixPlayerVariant}
         phaseDeadline={match.phaseDeadline}
-        onAdvanceRound={advanceRound}
-        canAdvance={match.phase === 'roundEnd'}
       />
-      <div className="game-columns" style={{ gridTemplateColumns: chatVisible ? '260px minmax(0, 1fr) 300px' : '260px minmax(0, 1fr)' }}>
+      <div className="game-columns" style={{ gridTemplateColumns: chatVisible ? '220px minmax(0, 1fr) 300px' : '220px minmax(0, 1fr)' }}>
         <div className="game-columns__rail">
-          <PlayerRail players={room.players} viewerPlayerId={playerId} sheriffIds={match.sheriffIds} />
-          {hasCurrentRoundActions && (
-            <InspectionResultsPanel
-              actions={match.actions}
-              round={match.round}
-              viewerPlayerId={playerId}
-              sheriffIds={match.sheriffIds}
-              players={room.players}
-            />
-          )}
+          <PlayerRail
+            players={room.players}
+            viewerPlayerId={playerId}
+            sheriffIds={match.sheriffIds}
+            isSixPlayerVariant={match.isSixPlayerVariant}
+            canStartVote={!match.voteKick}
+            onStartVote={startVote}
+          />
+          <HistoryPanel actions={match.actions} viewerPlayerId={playerId} players={room.players} />
         </div>
         <div className="game-columns__stage">
           {(match.phase === 'declaration' || match.phase === 'inspection' || match.phase === 'roundEnd') && (
-            <DeclarationBoard players={room.players} />
+            <DeclarationBoard
+              players={room.players}
+              viewerPlayerId={playerId}
+              sheriffIds={match.sheriffIds}
+              isSixPlayerVariant={match.isSixPlayerVariant}
+              round={match.round}
+              actions={match.actions}
+            />
           )}
-          {player.role === 'sheriff' ? (
+          {match.phase === 'roundEnd' ? (
+            <RoundEndPanel phaseDeadline={match.phaseDeadline} onAdvanceRound={advanceRound} />
+          ) : player.role === 'sheriff' ? (
             <SheriffPhasePage roomId={roomId} playerId={playerId} match={match} players={room.players} onAction={loadRoom} />
           ) : (
             <MerchantPhasePage
@@ -162,8 +166,8 @@ function GameBoardPage({ roomId, playerId, onReturnHome }: Props) {
         {chatVisible && (
           <div className="game-columns__sidebar">
             {voteError && <p style={{ color: 'red' }}>{voteError}</p>}
-            <VoteKickPanel players={room.players} playerId={playerId} voteKick={match.voteKick} onStartVote={startVote} onCastVote={castVote} />
-            <ChatPanel roomId={roomId} playerId={playerId} messages={match.chat} onSent={loadRoom} />
+            <VoteKickPanel players={room.players} playerId={playerId} voteKick={match.voteKick} onCastVote={castVote} />
+            <ChatPanel roomId={roomId} playerId={playerId} messages={match.chat} players={room.players} onSent={loadRoom} />
           </div>
         )}
       </div>

@@ -26,7 +26,8 @@ function SheriffPhasePage({ roomId, playerId, match, players, onAction }: Props)
   const pending = players.filter((player) => player.role === 'merchant' && !player.isReady && player.declaration);
   const resolved = players.filter((player) => player.role === 'merchant' && player.isReady);
   const partnerId = match.isSixPlayerVariant ? match.sheriffIds.find((id) => id !== playerId) : undefined;
-  const partnerName = partnerId ? players.find((p) => p.id === partnerId)?.name : undefined;
+  const partner = partnerId ? players.find((p) => p.id === partnerId) : undefined;
+  const partnerName = partner?.name;
 
   const decisionLabel = (stance: { decision: 'inspect' | 'letPass'; acceptBribe: boolean }) =>
     `${stance.decision === 'inspect' ? 'inspecionar' : 'deixar passar'}${stance.acceptBribe ? ' (com suborno)' : ''}`;
@@ -55,8 +56,9 @@ function SheriffPhasePage({ roomId, playerId, match, players, onAction }: Props)
       <h2>Fiscalização — Você é {roleLabel}</h2>
       {match.isSixPlayerVariant && partnerName && (
         <p>
-          Fiscal parceiro nesta rodada: <strong>{partnerName}</strong>. Se vocês concordarem, decidem juntos; se
-          divergirem, quem quiser inspecionar age sozinho.
+          Fiscal parceiro nesta rodada:{' '}
+          <strong style={partner?.color ? { color: partner.color } : undefined}>{partnerName}</strong>. Se vocês
+          concordarem, decidem juntos; se divergirem, quem quiser inspecionar age sozinho.
         </p>
       )}
       {message && <p style={{ color: 'red' }}>{message}</p>}
@@ -84,7 +86,7 @@ function SheriffPhasePage({ roomId, playerId, match, players, onAction }: Props)
           <h3>Já avaliados</h3>
           <ul>
             {resolved.map((merchant) => (
-              <li key={merchant.id}>
+              <li key={merchant.id} style={merchant.color ? { color: merchant.color } : undefined}>
                 {merchant.name}
                 {merchant.isBot && ' (Bot)'}
               </li>

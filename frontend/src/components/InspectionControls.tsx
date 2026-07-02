@@ -13,7 +13,7 @@ function InspectionControls({ merchant, onDecide }: Props) {
 
   return (
     <div className="panel-ornate">
-      <h3>
+      <h3 style={merchant.color ? { color: merchant.color } : undefined}>
         {merchant.name}
         {merchant.isBot && ' (Bot)'}
       </h3>

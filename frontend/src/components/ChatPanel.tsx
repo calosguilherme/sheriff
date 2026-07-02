@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChatMessage } from '../../../shared/game/types.js';
+import type { ChatMessage, Player } from '../../../shared/game/types.js';
+import { colorOf } from '../utils/playerDisplay';
 
 interface Props {
   roomId: string;
   playerId: string;
   messages: ChatMessage[];
+  players: Player[];
   onSent: () => void;
 }
 
@@ -13,7 +15,7 @@ const ROLE_LABELS: Record<'merchant' | 'sheriff', string> = {
   sheriff: 'Xerife',
 };
 
-function ChatPanel({ roomId, playerId, messages, onSent }: Props) {
+function ChatPanel({ roomId, playerId, messages, players, onSent }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -46,18 +48,22 @@ function ChatPanel({ roomId, playerId, messages, onSent }: Props) {
     <aside className="panel-ornate">
       <h3>Chat da Partida</h3>
       <div className="chat-panel__messages" ref={listRef}>
-        {messages.map((message) => (
-          <div key={message.id} className={`chat-message--${message.playerRole}`}>
-            <strong>
-              {message.playerName} ({ROLE_LABELS[message.playerRole]}):
-            </strong>{' '}
-            {message.text}
-          </div>
-        ))}
+        {messages.map((message) => {
+          const color = colorOf(players, message.playerId);
+          return (
+            <div key={message.id} className={`chat-message--${message.playerRole}`}>
+              <strong style={color ? { color } : undefined}>
+                {message.playerName} ({ROLE_LABELS[message.playerRole]}):
+              </strong>{' '}
+              {message.text}
+            </div>
+          );
+        })}
         {messages.length === 0 && <p>Nenhuma mensagem ainda.</p>}
       </div>
-      <div style={{ display: 'flex', gap: '0.4rem' }}>
+      <div className="chat-panel__input-row">
         <input
+          type="text"
           value={text}
           maxLength={500}
           onChange={(event) => setText(event.target.value)}
@@ -65,7 +71,6 @@ function ChatPanel({ roomId, playerId, messages, onSent }: Props) {
             if (event.key === 'Enter') send();
           }}
           placeholder="Digite uma mensagem..."
-          style={{ flex: 1 }}
         />
         <button type="button" onClick={send} disabled={!text.trim()}>
           Enviar

@@ -309,3 +309,28 @@ export function buildFiscalPairings(playerIds: string[]): string[][] {
   }
   return pairings;
 }
+
+// Paleta de cores de identificação por jogador, sorteada e fixa para toda a partida (até 6
+// jogadores por sala). Escolhida para se destacar do fundo escuro e não colidir com o dourado
+// (moeda) nem o vermelho (erro/ilegal) já usados como cores semânticas na interface.
+export const PLAYER_COLOR_PALETTE: string[] = [
+  '#4fb0c6', // ciano
+  '#e8823a', // laranja
+  '#e0599b', // magenta/rosa
+  '#7ed957', // verde-limão
+  '#7a86e8', // azul-violeta
+  '#c77dea', // violeta
+  '#e0595a', // coral
+  '#5ad1a3', // verde-água
+];
+
+export function assignPlayerColors(players: Player[]): void {
+  const shuffled = [...PLAYER_COLOR_PALETTE];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  players.forEach((player, index) => {
+    player.color = shuffled[index % shuffled.length];
+  });
+}

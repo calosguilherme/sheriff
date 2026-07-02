@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { useCountdown } from '../hooks/useCountdown';
+import { useRef, useState } from 'react';
+import PhaseTimerBar from './PhaseTimerBar';
+import SheriffActionsReminder from './SheriffActionsReminder';
+import IconPopover from './IconPopover';
 
 interface Props {
   phase: string;
   sheriffName: string;
   phaseDeadline?: number;
-  onAdvanceRound?: () => void;
-  canAdvance?: boolean;
   isSixPlayerVariant?: boolean;
 }
 
@@ -31,35 +31,61 @@ export const PHASE_HELP: Record<string, string> = {
     'Fim da Rodada: todas as bolsas foram avaliadas. As mercadorias que passaram vão para a barraca de cada comerciante. Qualquer jogador ativo pode avançar para a próxima rodada, quando o papel de Xerife passa para o próximo jogador.',
 };
 
-function PhaseNavigator({ phase, sheriffName, phaseDeadline, onAdvanceRound, canAdvance, isSixPlayerVariant }: Props) {
+const PHASE_ORDER = ['transaction', 'loading', 'declaration', 'inspection', 'roundEnd'];
+
+function PhaseNavigator({ phase, sheriffName, phaseDeadline, isSixPlayerVariant }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
-  const { label: timerLabel } = useCountdown(phaseDeadline);
+  const [sheriffInfoOpen, setSheriffInfoOpen] = useState(false);
+  const sheriffButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="panel-ornate" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="panel-ornate phase-navigator">
+      <div className="phase-navigator__steps">
+        {PHASE_ORDER.map((step) => {
+          const isCurrent = step === phase;
+          return (
+            <span
+              key={step}
+              className={`phase-navigator__step${isCurrent ? ' phase-navigator__step--current' : ''}`}
+            >
+              {PHASE_LABELS[step] ?? step}
+              {isCurrent && (
+                <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <PhaseTimerBar deadlineMs={phaseDeadline} />
+                  <button
+                    type="button"
+                    className="phase-help-button"
+                    aria-expanded={helpOpen}
+                    onClick={() => setHelpOpen((open) => !open)}
+                  >
+                    ?
+                  </button>
+                  {helpOpen && (
+                    <div className="panel-ornate phase-help-popover" role="tooltip">
+                      {PHASE_HELP[phase] ?? 'Sem informações para esta fase.'}
+                    </div>
+                  )}
+                </span>
+              )}
+            </span>
+          );
+        })}
+      </div>
       <div style={{ position: 'relative' }}>
-        Fase: <strong>{PHASE_LABELS[phase] ?? phase}</strong>
-        {timerLabel && <span className="phase-timer"> ⏱ {timerLabel}</span>}{' '}
         <button
+          ref={sheriffButtonRef}
           type="button"
-          className="phase-help-button"
-          aria-expanded={helpOpen}
-          onClick={() => setHelpOpen((open) => !open)}
+          className="sheriff-badge sheriff-badge--button"
+          onClick={() => setSheriffInfoOpen((open) => !open)}
         >
-          ?
+          {isSixPlayerVariant ? 'Fiscais' : 'Xerife'}: {sheriffName}
         </button>
-        {helpOpen && (
-          <div className="panel-ornate phase-help-popover" role="tooltip">
-            {PHASE_HELP[phase] ?? 'Sem informações para esta fase.'}
-          </div>
+        {sheriffInfoOpen && (
+          <IconPopover anchorRef={sheriffButtonRef} align="right" onClose={() => setSheriffInfoOpen(false)}>
+            <SheriffActionsReminder isSixPlayerVariant={isSixPlayerVariant} />
+          </IconPopover>
         )}
       </div>
-      <div className="sheriff-badge">{isSixPlayerVariant ? 'Fiscais' : 'Xerife'}: {sheriffName}</div>
-      {phase === 'roundEnd' && onAdvanceRound && (
-        <button type="button" onClick={onAdvanceRound} disabled={!canAdvance}>
-          Avançar rodada
-        </button>
-      )}
     </div>
   );
 }

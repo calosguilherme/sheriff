@@ -4,16 +4,17 @@ import GoodIcon from './goodIcons';
 interface Props {
   good: Good;
   selected?: boolean;
+  small?: boolean;
   onClick?: () => void;
 }
 
-function GoodCard({ good, selected, onClick }: Props) {
+function GoodCard({ good, selected, small, onClick }: Props) {
   const isRoyal = Boolean(good.royalConvertsToGoodId);
   const frameClass = good.type === 'legal' ? 'good-card--legal' : isRoyal ? 'good-card--royal' : 'good-card--illegal';
 
   return (
     <div
-      className={`good-card ${frameClass}`}
+      className={`good-card ${frameClass}${small ? ' good-card--small' : ''}`}
       onClick={onClick}
       title={good.description}
       style={{

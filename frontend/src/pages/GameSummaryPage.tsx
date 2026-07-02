@@ -39,6 +39,8 @@ function GameSummaryPage({ roomId, players }: Props) {
     return player.isBot ? `${player.name} (Bot)` : player.name;
   };
 
+  const colorOf = (playerId: string) => players.find((item) => item.id === playerId)?.color;
+
   return (
     <section className="panel-ornate">
       <h1>Fim de Jogo</h1>
@@ -58,7 +60,7 @@ function GameSummaryPage({ roomId, players }: Props) {
             .sort((a, b) => b.total - a.total)
             .map((score) => (
               <tr key={score.playerId} style={{ fontWeight: winners.includes(score.playerId) ? 'bold' : 'normal' }}>
-                <td>
+                <td style={colorOf(score.playerId) ? { color: colorOf(score.playerId) } : undefined}>
                   {nameOf(score.playerId)} {winners.includes(score.playerId) && '👑'}
                 </td>
                 <td>{score.stallValue}</td>

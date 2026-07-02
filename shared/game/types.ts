@@ -13,6 +13,7 @@ export interface Player {
   sheriffCount: number;
   isReady: boolean;
   isBot: boolean;
+  color?: string;
 }
 
 export interface Good {
