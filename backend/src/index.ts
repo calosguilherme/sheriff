@@ -1,5 +1,7 @@
 import express from 'express';
 import http from 'http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setupGameSocket } from './websockets/gameSocket.ts';
 import {
   createRoom,
@@ -49,6 +51,16 @@ app.post('/api/rooms/:roomId/vote-kick/start', startVoteKickHandler);
 app.post('/api/rooms/:roomId/vote-kick/cast', castVoteKickHandler);
 app.post('/api/rooms/:roomId/chat', submitChatMessageHandler);
 app.get('/api/rooms/:roomId/results', getResults);
+
+// Serve o build estático do frontend (frontend/dist) a partir do próprio backend, para os dois
+// rodarem como um único serviço/URL em produção (sem precisar de CORS nem de um host separado).
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDist = path.join(__dirname, '../../frontend/dist');
+app.use(express.static(frontendDist));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
 
 const server = http.createServer(app);
 setupGameSocket(server);
