@@ -264,4 +264,46 @@
 - **User Story 2 (P1)**: Can start after Foundational (Phase 2) - Uses room and game state from US1
 - **User Story 3 (P1)**: Can start after Foundational (Phase 2) - Uses declaration state from US2
 - **User Story 4 (P2)**: Can start after Foundational and the core story flows are in place
-- **User Story 5 (P2)**: Sair/remover/convite dependem de US1 (salas); votação de expulsão e
+- **User Story 5 (P2)**: Sair/remover/convite dependem de US1 (salas); votação de expulsão e bot substituto dependem de US2-US4 (partida com fases e Xerife já funcionando)
+- **User Story 6 (P2)**: Depende de US2-US4 (fases, Xerife, pontuação) para timers e Mercadorias Reais, e de US5 (T051, `autoResolveBots`) para a resolução automática de timeouts de fase
+- **User Story 7 (P2)**: Depende de US2 (T024, oferta de suborno) e US6 (T070, seletor de itens da barraca) — estende o mesmo mecanismo com a promessa da Bolsa
+- **User Story 8 (P3)**: Depende de US3 (T026-T029, fluxo de Fiscalização com um único Xerife) — generaliza `sheriffId` para `sheriffIds` e reaproveita a liquidação de suborno/Penalidade já validada
+
+### Within Each User Story
+
+- Models before services
+- Services before UI pages
+- Core implementation before integration
+- Story complete before moving to the next priority
+
+### Parallel Opportunities
+
+- Setup tasks T003 and T004 can run in parallel
+- Foundational tasks T006, T008, T009, T010 and T011 can run in parallel
+- User story implementation tasks with [P] can be split across team members
+- Identidade Visual (T036) pode ser trabalhada em paralelo com a lógica de regras, desde que T011 já esteja definido
+- Gerenciamento de sala (T044-T047, sair/remover/convite) pode ser trabalhado em paralelo com US2-US4; votação de expulsão e bot (T049-T053) dependem do fluxo de partida já existir
+- Chat, StallBoard e DeclarationBoard (T059, T066, T067) são independentes entre si e podem ser feitos em paralelo; timers de fase (T063) e Mercadorias Reais (T055) dependem do modelo de dados (T054) e da infraestrutura de bot (T051)
+- Polish tasks T039-T043 can run in parallel once story implementations are stable
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Complete Phase 1: Setup
+2. Complete Phase 2: Foundational
+3. Complete Phase 3: User Story 1
+4. Validate room creation, join, and minimum/maximum-player start independently
+5. Ship the first playable lobby flow
+
+### Incremental Delivery
+
+1. Complete Setup + Foundational (incl. correção de mercadorias e tokens visuais) → Foundation ready
+2. Add User Story 1 → Validate independently → Deploy/Demo (MVP!)
+3. Add User Story 2 → Validate independently → Deploy/Demo
+4. Add User Story 3 → Validate independently → Deploy/Demo
+5. Add User Story 4 → Validate full game flow and scoring
+6. Aplicar Identidade Visual (Phase 7) incrementalmente sobre cada tela já entregue
+7. Add User Story 5 → Validate lobby management, invite link, session reconnect, and kick-vote/bot takeover
+8. Add User Story 6 → Validate chat role fidelity, server-side redaction, tiered inspection results, optional rules (incl. Royal Goods), and phase timeouts
+9. Add User Stories 7-8 (Phase 10) → Validate illustrated card layout, bag-promise bribe settlement fidelity, and the 6-player dual-Fiscal variant (joint/solo decisions, Espólios split, 3-round game end) without regressing the 3-5 player flow
