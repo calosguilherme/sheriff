@@ -126,7 +126,7 @@ function MerchantPhasePage({ roomId, playerId, match, player, settings, onAction
     }
     return (
       <section className="panel-ornate">
-        <h2>Transação</h2>
+        <h2>🗑️ Descarte de Cartas</h2>
         <p>Arraste (ou clique) até 5 cartas para a lixeira para descartá-las e comprar novas.</p>
         <CardPlacementBoard
           hand={player.hand}
@@ -144,7 +144,7 @@ function MerchantPhasePage({ roomId, playerId, match, player, settings, onAction
             disabled={selectedIndices.length > 5}
             onClick={() => post('/transaction', { playerId, discardGoodIds: placedGoodIds() })}
           >
-            Confirmar Transação ({selectedIndices.length} descartadas)
+            Confirmar Descarte ({selectedIndices.length} cartas)
           </button>
         </div>
         {message && <p style={{ color: 'red' }}>{message}</p>}
@@ -178,7 +178,7 @@ function MerchantPhasePage({ roomId, playerId, match, player, settings, onAction
     }
     return (
       <section className="panel-ornate">
-        <h2>Carregamento</h2>
+        <h2>🎒 Carregamento da Bolsa</h2>
         <p>Arraste (ou clique) de 1 a 5 mercadorias da mão para a bolsa. Cartas na bolsa ficam viradas para baixo.</p>
         <CardPlacementBoard
           hand={player.hand}

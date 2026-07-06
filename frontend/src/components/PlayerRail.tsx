@@ -23,7 +23,9 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [voteTargetId, setVoteTargetId] = useState<string | null>(null);
   const [sheriffInfoOpenFor, setSheriffInfoOpenFor] = useState<string | null>(null);
+  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const sheriffButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const kickButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const voteTarget = players.find((p) => p.id === voteTargetId);
 
   return (
@@ -84,18 +86,44 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                 </div>
               </div>
               {!isSelf && !player.isBot && (
-                <button
-                  type="button"
-                  className="icon-button player-rail__kick-button"
-                  disabled={!canStartVote}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setVoteTargetId(player.id);
-                  }}
-                  title="Iniciar votação de expulsão"
-                >
-                  Expulsar
-                </button>
+                <span style={{ position: 'relative' }}>
+                  <button
+                    ref={(el) => {
+                      if (el) kickButtonRefs.current.set(player.id, el);
+                    }}
+                    type="button"
+                    className="player-rail__menu-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMenuOpenFor((current) => (current === player.id ? null : player.id));
+                    }}
+                    title="Mais opções"
+                    aria-label="Mais opções"
+                  >
+                    ⋮
+                  </button>
+                  {menuOpenFor === player.id && (
+                    <IconPopover
+                      anchorRef={{ current: kickButtonRefs.current.get(player.id) ?? null }}
+                      align="right"
+                      onClose={() => setMenuOpenFor(null)}
+                    >
+                      <div className="panel-ornate player-rail__menu">
+                        <button
+                          type="button"
+                          className="player-rail__menu-item"
+                          disabled={!canStartVote}
+                          onClick={() => {
+                            setVoteTargetId(player.id);
+                            setMenuOpenFor(null);
+                          }}
+                        >
+                          Expulsar
+                        </button>
+                      </div>
+                    </IconPopover>
+                  )}
+                </span>
               )}
             </div>
             {isExpanded && (

@@ -11,16 +11,21 @@ interface Props {
 }
 
 export const PHASE_LABELS: Record<string, string> = {
-  transaction: 'Transação',
+  transaction: 'Descarte',
   loading: 'Carregamento',
   declaration: 'Declaração',
   inspection: 'Fiscalização',
   roundEnd: 'Fim da Rodada',
 };
 
+export const PHASE_ICONS: Record<string, string> = {
+  transaction: '🗑️',
+  loading: '🎒',
+};
+
 export const PHASE_HELP: Record<string, string> = {
   transaction:
-    'Transação: troque até 5 cartas da sua mão, descartando-as e comprando novas do baralho, para tentar montar um conjunto melhor de mercadorias antes de carregar sua bolsa.',
+    'Descarte: troque até 5 cartas da sua mão, descartando-as e comprando novas do baralho, para tentar montar um conjunto melhor de mercadorias antes de carregar sua bolsa.',
   loading:
     'Carregamento: escolha de 1 a 5 mercadorias da sua mão para colocar dentro da sua bolsa. Você pode misturar mercadorias legais e contrabando — o Xerife não pode ver o conteúdo até decidir inspecionar.',
   declaration:
@@ -48,6 +53,7 @@ function PhaseNavigator({ phase, sheriffName, phaseDeadline, isSixPlayerVariant 
               key={step}
               className={`phase-navigator__step${isCurrent ? ' phase-navigator__step--current' : ''}`}
             >
+              {PHASE_ICONS[step] ? `${PHASE_ICONS[step]} ` : ''}
               {PHASE_LABELS[step] ?? step}
               {isCurrent && (
                 <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
