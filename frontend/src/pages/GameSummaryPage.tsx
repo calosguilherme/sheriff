@@ -45,7 +45,7 @@ function GameSummaryPage({ roomId, players }: Props) {
     <section className="panel-ornate">
       <h1>Fim de Jogo</h1>
       {error && <p style={{ color: 'red' }}>{error}</p>}
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table className="score-table">
         <thead>
           <tr>
             <th>Jogador</th>
@@ -55,20 +55,34 @@ function GameSummaryPage({ roomId, players }: Props) {
             <th>Total</th>
           </tr>
         </thead>
+
         <tbody>
           {[...scores]
             .sort((a, b) => b.total - a.total)
-            .map((score) => (
-              <tr key={score.playerId} style={{ fontWeight: winners.includes(score.playerId) ? 'bold' : 'normal' }}>
-                <td style={colorOf(score.playerId) ? { color: colorOf(score.playerId) } : undefined}>
-                  {nameOf(score.playerId)} {winners.includes(score.playerId) && '👑'}
-                </td>
-                <td>{score.stallValue}</td>
-                <td>{score.gold}</td>
-                <td>{score.kingQueenBonus}</td>
-                <td>{score.total}</td>
-              </tr>
-            ))}
+            .map((score) => {
+              const isWinner = winners.includes(score.playerId);
+              const playerColor = colorOf(score.playerId);
+
+              return (
+                <tr
+                  key={score.playerId}
+                  className={isWinner ? 'winner-row' : ''}
+                >
+                  <td
+                    className="player-name"
+                    style={playerColor ? { color: playerColor } : undefined}
+                  >
+                    {nameOf(score.playerId)}
+                    {isWinner && <span className="winner-crown">👑</span>}
+                  </td>
+
+                  <td>{score.stallValue}</td>
+                  <td>{score.gold}</td>
+                  <td>{score.kingQueenBonus}</td>
+                  <td className="total-score">{score.total}</td>
+                </tr>
+              );
+            })}
         </tbody>
       </table>
     </section>
