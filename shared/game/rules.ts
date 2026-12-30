@@ -320,14 +320,14 @@ export function buildFiscalPairings(playerIds: string[]): string[][] {
 
 // Paleta de cores de identificação por jogador, sorteada e fixa para toda a partida (até 6
 // jogadores por sala). Uma cor por família, para nunca haver dois verdes ou dois roxos na mesma
-// mesa: a cor da bolsa é o que diz de quem ela é.
+// mesa. São as seis cores da caixa, na ordem em que os mercadores estão desenhados no tabuleiro.
 export const PLAYER_COLOR_PALETTE: string[] = [
-  '#3d8fe0', // azul
-  '#d6402f', // vermelho
-  '#4fae3f', // verde
-  '#9257cf', // roxo
-  '#f2a03a', // laranja
-  '#f3a3c6', // rosa-claro
+  '#2f74c8', // azul
+  '#d9a02c', // amarelo
+  '#45424c', // preto
+  '#b5302b', // vermelho
+  '#3f8a3a', // verde
+  '#8e3fa0', // roxo
 ];
 
 export function assignPlayerColors(players: Player[]): void {

@@ -24,7 +24,6 @@ function DeclarationBoard({ mesa, children }: Props) {
         if (!player.declaration) return 'pensando';
         return player.bribe?.gold ? `${declaracaoDe(player)}, oferece ${player.bribe.gold}` : declaracaoDe(player);
       }}
-      mostrarReis
       comFalas
     >
       {children}

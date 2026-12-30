@@ -1,97 +1,101 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Forma, TINTA, risco } from './pintura';
 
-// Todas as mercadorias são desenhadas aqui, no mesmo traço das bolsas: contorno escuro e grosso, luz vindo
-// do alto à esquerda, uma sombra e um brilho. Nada de terceiros.
-const TINTA = '#1a0f07';
+// Todas as mercadorias são desenhadas aqui, no jeito das cartas da caixa: traço fino de nanquim, sombra
+// pintada e cores de tinta velha. Nada de terceiros.
+const hachura = { ...risco, stroke: TINTA, strokeOpacity: 0.45, strokeWidth: 1.3 } as const;
+const brilho = { ...risco, stroke: '#fff', strokeOpacity: 0.65, strokeWidth: 3 } as const;
+const chao = (cx: number, cy: number, rx: number) => <ellipse cx={cx} cy={cy} rx={rx} ry={rx * 0.13} fill="#5a3a1c" opacity="0.28" />;
 
-const contorno = { stroke: TINTA, strokeWidth: 4, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-const risco = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
-const sombra = { fill: '#000', opacity: 0.22 } as const;
-const brilho = { stroke: '#fff', strokeOpacity: 0.6, strokeWidth: 4, ...risco } as const;
-
-const MACA = 'M50 33 C40 23 14 26 14 54 C14 76 31 92 42 92 C46 92 47 90 50 90 C53 90 54 92 58 92 C69 92 86 76 86 54 C86 26 60 23 50 33 Z';
-
-function Maca({ cor = '#c9302c', folha = '#4c8f3c' }: { cor?: string; folha?: string }) {
+function Maca({ cor = '#b3191d', folha = '#4e7d33' }: { cor?: string; folha?: string }) {
   return (
     <>
-      <path d={MACA} fill={cor} />
-      <path d="M70 31 C84 46 80 74 58 92 C69 92 86 76 86 54 C86 40 80 33 70 31 Z" {...sombra} />
-      <path d={MACA} fill="none" {...contorno} />
-      <path d="M50 35 C49 24 52 15 59 9" {...risco} stroke={TINTA} strokeWidth="8" />
-      <path d="M50 34 C49 24 52 16 58 11" {...risco} stroke="#7a4a22" strokeWidth="3.5" />
-      <path d="M53 24 C60 9 78 8 88 16 C81 28 65 32 53 24 Z" fill={folha} {...contorno} strokeWidth="3.5" />
-      <path d="M58 22 C66 19 74 17 82 17" {...risco} stroke={TINTA} strokeOpacity="0.45" strokeWidth="2" />
-      <path d="M25 58 C24 47 29 39 37 38" {...brilho} />
+      {chao(52, 91, 32)}
+      <Forma d="M50 32 C38 22 13 28 14 55 C15 76 30 92 42 91 C46 91 48 89 51 89 C54 89 56 91 60 91 C72 90 87 74 86 53 C85 27 61 23 50 32 Z" cor={cor} />
+      <path d="M31 40 C25 52 27 68 34 78 M42 40 C38 54 39 70 43 82 M70 38 C76 50 74 66 67 78 M59 40 C63 54 62 68 58 82" {...risco} stroke="#ffd27a" strokeOpacity="0.2" strokeWidth="2.2" />
+      <path d="M76 44 C82 58 76 74 65 84 M80 52 C82 62 78 72 71 79" {...hachura} />
+      <path d="M37 35 C44 40 57 40 64 34 C59 45 43 45 37 35 Z" fill="#3a0606" opacity="0.55" />
+      <path d="M50 38 C49 27 47 19 41 11" {...risco} stroke={TINTA} strokeWidth="6" />
+      <path d="M50 38 C49 27 47 19 42 12" {...risco} stroke="#7a4d25" strokeWidth="3" />
+      <Forma d="M50 27 C57 13 75 9 90 17 C82 30 65 34 50 27 Z" cor={folha} luz="queda" />
+      <path d="M54 26 C64 23 74 20 84 18 M64 23 L68 15 M72 21 L77 14 M66 23 L73 28" {...hachura} />
+      <path d="M25 56 C23 47 27 40 34 37" {...brilho} />
     </>
   );
 }
 
-function Queijo({ cor = '#f0b93a', casca = '#c98a24', furo = '#b97a1c' }: { cor?: string; casca?: string; furo?: string }) {
+function Queijo({ cor = '#f0a81e', veio }: { cor?: string; veio?: string }) {
   return (
     <>
-      <path d="M8 52 L58 20 C76 24 90 36 93 52 Z" fill={cor} {...contorno} />
-      <path d="M8 52 H93 V80 H8 Z" fill={cor} {...contorno} />
-      <path d="M8 70 H93 V80 H8 Z" fill={casca} opacity="0.75" />
-      <path d="M58 20 C76 24 90 36 93 52 L80 52 C78 40 70 29 58 20 Z" fill={casca} opacity="0.7" />
-      <path d="M8 52 L58 20 C76 24 90 36 93 52 V80 H8 Z M8 52 H93" fill="none" {...contorno} />
-      <ellipse cx="29" cy="64" rx="8" ry="6.5" fill={furo} stroke={TINTA} strokeWidth="2.5" />
-      <circle cx="57" cy="68" r="5" fill={furo} stroke={TINTA} strokeWidth="2.5" />
-      <ellipse cx="77" cy="62" rx="6" ry="5" fill={furo} stroke={TINTA} strokeWidth="2.5" />
-      <ellipse cx="50" cy="39" rx="7" ry="3.6" fill={furo} stroke={TINTA} strokeWidth="2.5" />
-      <path d="M22 47 L40 35.5" {...brilho} strokeWidth="3.5" />
+      {chao(54, 86, 40)}
+      <Forma d="M9 37 L43 20 L69 32 L36 51 Z" cor={cor} luz="claro" />
+      <Forma d="M9 37 L36 51 L36 82 L9 65 Z" cor={cor} luz="queda" />
+      <Forma d="M36 51 L69 32 L69 61 L36 82 Z" cor={cor} luz="escuro" />
+      <Forma d="M46 70 L76 53 L94 62 L63 80 Z" cor={cor} luz="claro" />
+      <Forma d="M46 70 L63 80 L63 87 L46 77 Z" cor={cor} luz="queda" />
+      <Forma d="M63 80 L94 62 L94 69 L63 87 Z" cor={cor} luz="escuro" />
+      <path d="M13 48 L22 53 M14 57 L28 65 M42 61 L54 54 M45 70 L50 67 M58 47 L65 43" {...hachura} />
+      {veio && <path d="M20 36 C28 32 30 38 38 34 M44 28 C50 32 54 28 60 32 M14 46 C18 52 22 50 26 58 M20 62 L30 70 M42 56 C48 60 52 50 62 48 M44 72 C52 66 56 64 64 56 M58 70 C66 72 70 62 82 64" {...risco} stroke={veio} strokeOpacity="0.8" strokeWidth="3.2" />}
+      <path d="M17 36 L42 24" {...brilho} strokeWidth="2.5" />
     </>
   );
 }
 
-const PAO = 'M7 60 C5 38 25 25 50 25 C75 25 95 38 93 60 C92 74 82 79 70 79 H30 C18 79 8 74 7 60 Z';
-
-function Pao({ cor = '#d1913f', corte = '#f3d493' }: { cor?: string; corte?: string }) {
+function Pao({ cor = '#9a5a2a', miolo = '#ecd3a0' }: { cor?: string; miolo?: string }) {
   return (
     <>
-      <path d={PAO} fill={cor} />
-      <path d="M8 62 C20 71 80 71 92 62 C91 74 82 79 70 79 H30 C18 79 9 74 8 62 Z" {...sombra} />
-      <path d={PAO} fill="none" {...contorno} />
-      {[24, 45, 66].map((x) => (
-        <path key={x} d={`M${x} 33 C${x + 13} 38 ${x + 16} 50 ${x + 11} 60 C${x + 2} 55 ${x - 3} 43 ${x} 33 Z`} fill={corte} stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
-      ))}
-      <path d="M14 53 C15 46 18 41 23 38" {...brilho} strokeWidth="3.5" />
+      {chao(54, 88, 42)}
+      <Forma d="M34 33 C44 16 82 12 94 27 C98 33 95 40 93 44 L92 64 C78 74 60 80 46 80 L36 60 Z" cor={cor} />
+      <path d="M52 22 C58 26 60 32 59 38 M66 18 C72 23 74 29 72 36 M80 18 C86 22 87 28 86 34" {...risco} stroke="#e4b06a" strokeOpacity="0.75" strokeWidth="4" />
+      <path d="M60 74 C72 71 82 67 90 61 M66 68 C76 65 84 61 91 56 M74 61 L91 52" {...hachura} />
+      <Forma d="M19 40 C21 29 45 28 50 40 C52 46 48 49 48 52 L49 80 L23 78 L23 53 C19 50 18 46 19 40 Z" cor={cor} luz="queda" />
+      <Forma d="M23 41 C26 33 43 32 46 41 C47 46 44 47 44 51 L45 76 L27 74 L27 51 C24 49 22 46 23 41 Z" cor={miolo} luz="claro" fino />
+      <Forma d="M5 74 C4 66 14 62 23 64 L47 70 C56 73 55 81 46 84 C34 89 7 85 5 74 Z" cor={cor} luz="queda" />
+      <Forma d="M9 73 C9 68 16 66 23 67 L44 72 C50 75 50 78 44 80 C34 84 10 81 9 73 Z" cor={miolo} luz="claro" fino />
+      <path d="M31 42 h2 M38 46 h2 M33 55 h2 M39 62 h2 M31 67 h2 M19 72 h2 M28 76 h2 M37 76 h2" {...hachura} strokeWidth="2" />
     </>
   );
 }
 
-const GALINHA = 'M29 27 C29 14 41 9 49 15 C56 20 55 31 58 39 C65 46 75 42 80 27 C94 38 95 59 82 71 C72 81 47 84 34 74 C20 64 20 47 27 38 Z';
-
-function Galinha({ pena = '#fbf1da', asa = '#e2c48f', crista = '#cf3530' }: { pena?: string; asa?: string; crista?: string }) {
+function Galinha({ pena = '#b6aaa9', pescoco = '#a2532c', cauda = '#7d6f72' }: { pena?: string; pescoco?: string; cauda?: string }) {
   return (
     <>
-      <path d="M43 78 V92 M37 93 H50 M61 78 V92 M55 93 H68" {...risco} stroke={TINTA} strokeWidth="8" />
-      <path d="M43 78 V92 M38 93 H49 M61 78 V92 M56 93 H67" {...risco} stroke="#eda02f" strokeWidth="3.5" />
-      <path d="M30 18 C26 8 34 6 36 11 C37 3 45 3 45 10 C50 5 56 10 50 17 Z" fill={crista} {...contorno} strokeWidth="3.5" />
-      <path d="M29 24 L13 31 L28 35 Z" fill="#eda02f" {...contorno} strokeWidth="3.5" />
-      <path d={GALINHA} fill={pena} />
-      <path d="M22 58 C33 74 70 78 90 56 C87 68 78 80 60 80 C40 82 23 72 22 58 Z" {...sombra} opacity="0.15" />
-      <path d={GALINHA} fill="none" {...contorno} />
-      <path d="M26 35 C22 42 28 46 32 40 Z" fill={crista} {...contorno} strokeWidth="3" />
-      <path d="M43 52 C54 46 70 49 75 59 C66 70 49 69 43 52 Z" fill={asa} {...contorno} strokeWidth="3.5" />
-      <path d="M52 56 C58 60 64 61 69 60" {...risco} stroke={TINTA} strokeOpacity="0.5" strokeWidth="2.5" />
-      <circle cx="39" cy="24" r="3.6" fill={TINTA} />
-      <circle cx="37.8" cy="22.8" r="1.2" fill="#fff" />
+      {chao(52, 92, 26)}
+      <path d="M45 78 L44 90 M59 79 L60 90" {...risco} stroke={TINTA} strokeWidth="6" />
+      <path d="M45 78 L44 90 M59 79 L60 90" {...risco} stroke="#c08455" strokeWidth="3" />
+      <path d="M33 91 L44 89 L52 92 M50 91 L60 89 L70 92" {...risco} stroke={TINTA} strokeWidth="6.5" />
+      <path d="M33 91 L44 89 L52 92 M50 91 L60 89 L70 92" {...risco} stroke="#c08455" strokeWidth="3.4" />
+      <Forma d="M70 50 C78 42 84 34 95 25 C93 32 95 34 91 39 C96 39 94 45 90 47 C93 49 90 54 84 57 C80 64 76 62 70 58 Z" cor={cauda} luz="escuro" />
+      <Forma d="M32 38 C27 50 27 64 36 74 C46 85 66 83 75 71 C82 62 80 52 86 44 C74 50 62 48 53 42 Z" cor={pena} />
+      <path d="M36 66 C42 76 58 80 70 70 M40 72 C48 79 58 79 65 75 M31 56 C32 62 34 66 37 70" {...hachura} />
+      <Forma d="M43 50 C52 45 66 49 81 48 C76 54 78 57 72 58 C73 63 67 64 65 64 C63 69 57 68 54 68 C46 66 42 58 43 50 Z" cor={pena} luz="queda" />
+      <path d="M49 53 C52 58 57 60 62 59 M56 52 C60 56 66 57 71 55 M50 60 C54 65 59 65 63 63" {...hachura} strokeOpacity="0.7" />
+      <Forma d="M28 17 C23 9 29 7 32 10 C32 3 38 4 39 8 C43 3 48 7 45 11 C51 10 51 16 47 20 Z" cor="#c0221f" luz="queda" />
+      <Forma d="M28 22 C31 11 47 11 50 22 C52 31 55 38 59 45 L53 46 L52 52 L46 48 L42 54 L38 48 L32 52 L31 45 L27 45 C30 38 27 30 28 22 Z" cor={pescoco} />
+      <path d="M34 36 L36 42 M41 38 L43 45 M48 36 L51 42 M37 31 L38 35 M46 30 L48 34" {...hachura} />
+      <Forma d="M29 28 C22 32 22 42 27 43 C32 42 32 34 32 30 Z" cor="#c0221f" luz="queda" />
+      <Forma d="M29 20 L15 26 L29 30 Z" cor="#d9a045" luz="queda" />
+      <circle cx="37" cy="22" r="6.6" fill="#fdfbf4" stroke={TINTA} strokeWidth="1.8" />
+      <circle cx="35.6" cy="22.4" r="2.3" fill={TINTA} />
     </>
   );
 }
 
-const PIMENTA = 'M66 24 C82 27 88 43 76 58 C63 76 38 90 12 87 C27 79 36 68 41 53 C45 38 52 24 66 24 Z';
+const GRAOS = [[31, 47], [38, 50], [45, 47], [52, 51], [59, 47], [66, 50], [35, 44], [49, 44], [63, 44], [42, 53], [71, 47], [57, 53]];
 
 function Pimenta() {
   return (
     <>
-      <path d={PIMENTA} fill="#d8291f" />
-      <path d="M78 32 C84 46 66 72 30 84 C58 82 90 58 84 38 Z" {...sombra} />
-      <path d={PIMENTA} fill="none" {...contorno} />
-      <path d="M47 27 C54 17 74 13 86 27 C79 33 74 29 69 33 C63 28 55 34 47 27 Z" fill="#4f8f36" {...contorno} strokeWidth="3.5" />
-      <path d="M68 20 C68 11 74 6 83 6" {...risco} stroke={TINTA} strokeWidth="9" />
-      <path d="M68 20 C68 12 74 7 82 7" {...risco} stroke="#5fa544" strokeWidth="4.5" />
-      <path d="M51 45 C48 56 42 66 35 73" {...brilho} />
+      {chao(50, 90, 34)}
+      <Forma d="M13 47 C14 68 24 80 36 84 L34 90 H66 L64 84 C76 80 86 68 87 47 Z" cor="#7d5230" />
+      <path d="M17 60 C24 66 76 66 83 60 M22 71 C32 77 68 77 78 71" {...hachura} />
+      <ellipse cx="50" cy="47" rx="37" ry="11.5" fill="#a8753f" stroke={TINTA} strokeWidth="1.6" />
+      <ellipse cx="50" cy="47.5" rx="30" ry="8.2" fill="#2a1a10" />
+      {GRAOS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="3.6" fill="#4d3a30" stroke="#150c07" strokeWidth="1.2" />)}
+      {GRAOS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x - 1} cy={y - 1.1} r="1" fill="#c9ab93" />)}
+      <Forma d="M54 48 C52 42 55 38 59 36 L74 10 C78 4 87 9 84 15 L69 41 C69 46 66 51 61 51 Z" cor="#b98249" luz="lado" />
+      <path d="M65 40 L78 17" {...hachura} />
+      <path d="M22 57 C24 66 28 72 33 76" {...brilho} strokeOpacity="0.35" />
     </>
   );
 }
@@ -99,14 +103,16 @@ function Pimenta() {
 function Hidromel() {
   return (
     <>
-      <path d="M69 44 C93 38 95 76 69 73" {...risco} stroke={TINTA} strokeWidth="13" />
-      <path d="M69 44 C91 39 92 74 69 73" {...risco} stroke="#8d5c2c" strokeWidth="6" />
-      <path d="M17 34 H71 L67 90 H21 Z" fill="#a56a32" {...contorno} />
-      <path d="M31 36 L33 88 M44 36 V88 M57 36 L55 88" {...risco} stroke={TINTA} strokeOpacity="0.4" strokeWidth="2.5" />
-      <path d="M59 36 H71 L67 90 H57 Z" {...sombra} />
-      <path d="M18 47 H70.5 L70 55 H18.7 Z M19.8 73 H68.8 L68.2 81 H20.4 Z" fill="#8f949c" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M13 34 C5 22 19 13 27 19 C32 8 49 8 53 17 C64 11 79 20 74 33 C73 43 63 40 62 35 C58 42 50 40 48 36 C46 51 36 50 35 37 C28 43 17 43 13 34 Z" fill="#fff3cf" {...contorno} />
-      <path d="M25 27 C29 22 34 21 38 23" {...risco} stroke="#e4bd62" strokeWidth="3.5" />
+      {chao(50, 92, 28)}
+      <Forma d="M42 19 H58 V38 C60 46 79 50 79 70 C79 87 67 92 50 92 C33 92 21 87 21 70 C21 50 40 46 42 38 Z" cor="#c3bf62" />
+      <path d="M23 64 C34 60 66 68 77 63 C81 82 68 90 50 90 C32 90 20 82 23 64 Z" fill="#cf8f1f" />
+      <path d="M23 64 C34 60 66 68 77 63 C76 67 34 70 23 64 Z" fill="#f2c758" />
+      <path d="M42 19 H58 V38 C60 46 79 50 79 70 C79 87 67 92 50 92 C33 92 21 87 21 70 C21 50 40 46 42 38 Z" fill="url(#luz-bola)" stroke={TINTA} strokeWidth="1.6" />
+      <Forma d="M40 14 H60 V22 H40 Z" cor="#a5ad8a" luz="lado" />
+      <Forma d="M43 4 H57 L56 15 H44 Z" cor="#a4703c" luz="lado" />
+      <path d="M41 30 C46 33 54 33 59 30 M41 34 C46 37 54 37 59 34" {...risco} stroke="#8c6a35" strokeWidth="2.6" />
+      <path d="M71 74 C69 81 64 85 58 87 M74 66 C75 72 73 78 69 82" {...hachura} />
+      <path d="M30 72 C28 63 34 56 41 53" {...brilho} strokeWidth="3.6" />
     </>
   );
 }
@@ -114,42 +120,48 @@ function Hidromel() {
 function Seda() {
   return (
     <>
-      <path d="M22 46 C14 60 30 66 22 90 C38 84 58 96 80 86 C72 70 86 62 80 44 Z" fill="#a24ab0" {...contorno} />
-      <path d="M38 52 C34 66 44 72 38 86 M58 52 C54 68 64 74 60 89" {...risco} stroke={TINTA} strokeOpacity="0.4" strokeWidth="3" />
-      <path d="M48 54 C45 66 54 74 49 86" {...risco} stroke="#e7a9ee" strokeWidth="4" />
-      <path d="M22 22 H80 C92 22 92 52 80 52 H22 Z" fill="#c268cd" {...contorno} />
-      <path d="M22 41 H88 C86 48 84 52 80 52 H22 Z" {...sombra} />
-      <ellipse cx="22" cy="37" rx="11" ry="15" fill="#7d2f8c" {...contorno} />
-      <path d="M22 29 C28 31 28 43 22 45 C17 43 18 35 22 35" {...risco} stroke="#e7a9ee" strokeWidth="3" />
-      <path d="M40 29 H70" {...brilho} />
+      <path d="M14 64 L88 40 L94 52 L30 84 Z" fill="#5a3a1c" opacity="0.28" />
+      <path d="M6 44 L20 40" {...risco} stroke={TINTA} strokeWidth="9" />
+      <path d="M6 44 L20 40" {...risco} stroke="#b9b3ad" strokeWidth="5" />
+      <Forma d="M16 34 C26 28 66 18 78 16 C84 24 90 36 93 47 C74 56 48 66 30 73 C26 60 20 46 16 34 Z" cor="#8e3fa3" luz="queda" />
+      <path d="M30 32 C36 44 40 56 42 67 M44 28 C50 40 55 52 57 61 M58 23 C65 34 70 46 72 55 M70 20 C76 30 82 42 84 50" {...hachura} strokeWidth="1.8" />
+      <path d="M37 31 C43 43 47 55 49 63 M64 23 C71 34 76 45 78 51" {...brilho} stroke="#e6a6ef" strokeOpacity="0.6" strokeWidth="3.4" />
+      <path d="M29 70 C48 63 74 53 92 44 L94 50 C76 59 50 69 31 76 Z" fill="#d9a63a" stroke={TINTA} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M74 18 L79 16 C85 25 91 37 93 47 L88 49 C86 39 80 28 74 18 Z" fill="#d9a63a" stroke={TINTA} strokeWidth="1.8" strokeLinejoin="round" />
+      <ellipse cx="21" cy="47" rx="7.5" ry="14.5" transform="rotate(-20 21 47)" fill="#612470" stroke={TINTA} strokeWidth="1.6" />
+      <path d="M19 38 C27 41 28 53 24 57 C18 54 17 46 21 44" {...risco} stroke="#d79ce2" strokeWidth="2" />
     </>
   );
 }
 
 function Besta() {
   return (
-    <>
-      <path d="M12 46 C24 8 76 8 88 46" {...risco} stroke={TINTA} strokeWidth="13" />
-      <path d="M12 46 C24 9 76 9 88 46" {...risco} stroke="#98a0ab" strokeWidth="6" />
-      <path d="M12 46 L50 60 L88 46" {...risco} stroke={TINTA} strokeWidth="5" />
-      <path d="M12 46 L50 60 L88 46" {...risco} stroke="#f0e2bd" strokeWidth="2" />
-      <path d="M44 22 H56 L58 82 C58 95 42 95 42 82 Z" fill="#95602f" {...contorno} />
-      <path d="M52 24 H56 L58 82 C58 90 54 92 51 92 Z" {...sombra} />
-      <path d="M50 6 V58" {...risco} stroke={TINTA} strokeWidth="7" />
-      <path d="M50 10 V58" {...risco} stroke="#e8d3a0" strokeWidth="3" />
-      <path d="M50 1 L58 15 H42 Z" fill="#c9ced6" {...contorno} strokeWidth="3" />
-      <path d="M57 70 C68 70 68 82 57 82" {...risco} stroke={TINTA} strokeWidth="4" />
-    </>
+    <g transform="rotate(42 50 50)">
+      <path d="M8 40 L50 62 L92 40" {...risco} stroke={TINTA} strokeWidth="3.4" />
+      <path d="M8 40 L50 62 L92 40" {...risco} stroke="#e9ddc2" strokeWidth="1.5" />
+      <Forma d="M43 14 H57 L58 66 C64 72 60 78 57 80 L59 98 C56 103 44 103 41 98 L43 80 Z" cor="#8b5a30" luz="lado" />
+      <path d="M47 20 V74 M53 26 V70 M47 84 V96" {...hachura} />
+      <path d="M8 40 C16 20 36 12 50 12 C64 12 84 20 92 40" {...risco} stroke={TINTA} strokeWidth="10" />
+      <path d="M8 40 C16 20 36 12 50 12 C64 12 84 20 92 40" {...risco} stroke="#8d8f95" strokeWidth="5.8" />
+      <path d="M12 33 C21 19 37 13 50 13" {...risco} stroke="#dfe2e6" strokeWidth="1.8" />
+      <Forma d="M42 6 H58 V20 H42 Z" cor="#6b4323" luz="lado" />
+      <path d="M44 6 C42 -6 58 -6 56 6" {...risco} stroke={TINTA} strokeWidth="5.4" />
+      <path d="M44 6 C42 -6 58 -6 56 6" {...risco} stroke="#8d8f95" strokeWidth="2.6" />
+      <circle cx="50" cy="62" r="4.4" fill="#d9c79c" stroke={TINTA} strokeWidth="2" />
+    </g>
   );
 }
 
 function Fardo() {
   return (
     <>
-      <path d="M35 24 C18 42 10 60 16 80 C22 92 78 92 84 80 C90 60 82 42 65 24 Z" fill="#a9835a" {...contorno} />
-      <path d="M31 14 C42 21 58 21 69 14 L64 27 H36 Z" fill="#8f6b45" {...contorno} />
-      <path d="M36 27 H64" {...risco} stroke={TINTA} strokeWidth="6" />
-      <path d="M41 49 C42 39 60 39 59 50 C58 57 50 57 50 65 M50 74 V75" {...risco} stroke={TINTA} strokeWidth="6" />
+      {chao(50, 91, 32)}
+      <Forma d="M38 27 C20 42 11 62 17 80 C22 92 78 93 84 80 C90 62 80 42 62 27 Z" cor="#b4513a" />
+      <Forma d="M32 10 C38 14 41 8 48 12 C54 7 58 14 67 10 C66 18 61 22 62 28 H38 C39 21 34 17 32 10 Z" cor="#c76a4d" luz="queda" />
+      <path d="M36 28 C44 32 56 32 64 28" {...risco} stroke={TINTA} strokeWidth="6.5" />
+      <path d="M36 28 C44 32 56 32 64 28" {...risco} stroke="#d9b45a" strokeWidth="3.4" />
+      <path d="M42 38 C34 50 30 64 32 78 M58 38 C66 50 70 64 68 78 M74 58 C78 68 78 76 74 82 M69 52 C72 58 74 64 74 68" {...hachura} />
+      <path d="M26 66 C26 56 31 48 37 42" {...brilho} strokeOpacity="0.4" />
     </>
   );
 }
@@ -163,12 +175,12 @@ const DESENHOS: Record<string, ReactNode> = {
   mead: <Hidromel />,
   silk: <Seda />,
   crossbow: <Besta />,
-  royalGreenApple: <Maca cor="#7fb23c" folha="#3a7030" />,
-  royalGoldenApple: <Maca cor="#efb42d" folha="#6f8f35" />,
-  royalGorgonzola: <Queijo cor="#f3ead0" casca="#c8bb94" furo="#4f7ea6" />,
-  royalWholeBread: <Pao cor="#9c6432" corte="#dcb27a" />,
-  royalRyeBread: <Pao cor="#6f4322" corte="#b98a58" />,
-  royalRooster: <Galinha pena="#c9572b" asa="#2f6b57" crista="#e8b93a" />,
+  royalGreenApple: <Maca cor="#6fa032" folha="#3f6b2b" />,
+  royalGoldenApple: <Maca cor="#dba126" folha="#6d8238" />,
+  royalGorgonzola: <Queijo cor="#e9dfc2" veio="#5f7f9e" />,
+  royalWholeBread: <Pao cor="#7a4a24" miolo="#c99a62" />,
+  royalRyeBread: <Pao cor="#4a2e1b" miolo="#8b6240" />,
+  royalRooster: <Galinha pena="#3f5a75" pescoco="#d07a26" cauda="#1f5c4a" />,
 };
 
 interface GoodIconProps {

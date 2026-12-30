@@ -23,7 +23,6 @@ function EsperaNaMesa({ mesa, aviso }: Props) {
       acoes={match.actions}
       legenda={aviso}
       nota={(player) => notaDePreparo(player, descartando)}
-      mostrarReis={descartando || !souMercador}
       minhaBolsaNoCentro={!descartando && souMercador}
     />
   );

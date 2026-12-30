@@ -96,12 +96,6 @@
 .reis__linha--vaga .icone { opacity: 0.55; }
 .reis__nome { min-width: 0; overflow-wrap: anywhere; line-height: 1.1; }
 .reis__nota { margin: 0; font-size: 0.85rem; color: #d9cfae; }
-.mesa__centro .reis { width: 42cqw; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.mesa__centro .reis__mercadoria { flex-direction: column; gap: 0.25rem; }
-.mesa__centro .reis__mercadoria > .mercadoria { width: clamp(2rem, 15cqh, 4.2rem); height: clamp(2rem, 15cqh, 4.2rem); filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4)); }
-.mesa__centro .reis__linhas { max-width: 100%; }
-.mesa__centro .reis__linha { font-size: 1.05rem; }
-.mesa__centro .reis__nota { grid-column: 1 / -1; text-align: center; }
 
 .mesa { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
 .mesa__tampo {
@@ -118,7 +112,9 @@
     var(--madeira);
   box-shadow: inset 0 0 0 3px #6d4728, inset 0 0 0 9px var(--madeira-escura), 0 8px 24px rgba(0, 0, 0, 0.55);
 }
-.mesa__tampo { --meio-lugar: 6.5rem; }
+/* --u é a medida de tudo que está em cima da mesa: acompanha a altura e a largura do tampo. */
+.mesa__tampo { --u: clamp(9px, min(3.7cqh, 1.32cqw), 21px); --meio-lugar: calc(var(--u) * 9.8); --meia-altura: calc(var(--u) * 4.1 + 0.8rem); }
+.mesa__tampo--sala { --meio-lugar: 6.5rem; }
 .mesa__tapete {
   position: absolute;
   inset: 19% 23%;
@@ -129,33 +125,70 @@
 .mesa__tampo--aperto .mesa__tapete { animation: aperto 0.9s ease-in-out infinite; }
 @keyframes aperto { 50% { box-shadow: 0 0 0 5px #5a1b20, 0 0 0 8px rgba(214, 90, 80, 0.8), 0 6px 16px rgba(0, 0, 0, 0.5); } }
 
-.lugar { position: absolute; z-index: 1; width: 13rem; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.lugar { position: absolute; z-index: 1; width: 18.4em; font-size: var(--u); transform: translate(-50%, -50%); display: grid; grid-template: 'tabuleiro peca' auto 'nota moedas' auto / 13.6em 4.4em; gap: 0 0.4em; align-items: center; justify-items: center; text-align: center; pointer-events: none; }
 .lugar > * { pointer-events: auto; }
-.lugar--deitado { width: 22rem; display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: start; column-gap: 0.7rem; }
-.lugar--deitado .lugar__peca { grid-row: 1 / 4; align-self: center; }
-.lugar--deitado > :not(.lugar__peca):not(.balao) { grid-column: 2; }
-.lugar__peca { display: block; width: clamp(2.7rem, min(15.5cqh, 13cqw), 5.4rem); padding: 0; background: none; border: 0; transition: opacity 0.2s, transform 0.15s; }
+.lugar--direita { grid-template: 'peca tabuleiro' auto 'moedas nota' auto / 4.4em 13.6em; }
+.mesa__tampo--sala .lugar { width: 13rem; font-size: 1rem; display: flex; flex-direction: column; }
+.lugar__peca { grid-area: peca; display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 6px; transition: opacity 0.2s, transform 0.15s; }
+.mesa__tampo--sala .lugar__peca { width: 4.6rem; }
+.lugar--esquerda .lugar__peca { rotate: 4deg; }
+.lugar--direita .lugar__peca { rotate: -4deg; }
+.lugar__peca--xerife { position: relative; z-index: 3; width: 6.2em; margin: -1em -0.9em 0; rotate: none !important; }
+.xerife-em-pe { display: block; width: 100%; }
 .lugar__peca--pegar { cursor: grab; }
 .lugar__peca--pegar:hover:not(:disabled) { background: none; transform: translateY(-5px) rotate(-3deg); }
 .lugar__peca--fora, .lugar__peca--fora:disabled { opacity: 0.16; }
-.lugar__estrela { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 4px solid; background: radial-gradient(circle at 35% 30%, #6d4728, #2a180c 75%); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5); }
-.lugar__estrela .icone { width: 72%; height: 72%; }
-.lugar__nome { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; margin-top: 0.2rem; padding: 0.12rem 0.55rem; background: var(--papel); color: var(--tinta); border: 0; border-bottom: 5px solid; border-radius: 3px; font-size: 0.98rem; }
+.lugar__nome { grid-area: tabuleiro; align-self: end; z-index: 2; display: flex; align-items: center; gap: 0.45rem; max-width: 96%; margin-bottom: -0.45em; padding: 0.08rem 0.5rem; background: linear-gradient(100deg, var(--papel), #f7edd3 45%, var(--papel-sombra)); color: var(--tinta); border: 0; outline: 2px solid #e3b23c; box-shadow: 0 0 0 3px #2b170c; border-radius: 2px; font-size: max(0.84rem, 0.85em); }
+.mesa__tampo--sala .lugar__nome { align-self: center; margin: 0.35rem 0 0.2rem; font-size: 0.98rem; }
 .lugar__nome:hover:not(:disabled) { background: #fff3d6; color: var(--tinta); }
 .lugar__quem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lugar__ouro { white-space: nowrap; }
 .lugar__ouro .icone { margin-right: 0.15rem; }
 .lugar__nome small { font-weight: normal; }
-.lugar--ausente .lugar__peca, .lugar--ausente .lugar__nome { filter: grayscale(0.8) brightness(0.75); }
-.lugar__nota { margin-top: 0.15rem; font-size: 0.95rem; color: #ffeccb; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-.barraca { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.15rem; padding: 0.1rem 0.5rem; background: rgba(20, 11, 5, 0.72); border-radius: 999px; font-weight: bold; color: #ffeccb; }
-.barraca__item, .barraca__total { position: relative; display: flex; align-items: center; gap: 0.2rem; }
-.barraca__item > .mercadoria, .barraca__item > .icone { width: 1.45rem; height: 1.45rem; }
-.barraca__item > .barraca__coroa { position: absolute; top: -0.45rem; left: 0.75rem; width: 1rem; height: 1rem; rotate: 14deg; }
-.barraca__total { display: none; }
+.lugar--ausente .lugar__peca, .lugar--ausente .lugar__nome, .lugar--ausente .tabuleiro { filter: grayscale(0.8) brightness(0.75); }
+.lugar__nota { grid-area: nota; margin-top: 0.6em; font-size: max(0.88rem, 0.85em); line-height: 1.15; color: #ffeccb; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.mesa__tampo--sala .lugar__nota { margin-top: 0.15rem; }
+
+/* Tabuleiro do mercador: as mercadorias legais nos cantos, o contrabando no alto, virado para baixo */
+.tabuleiro { grid-area: tabuleiro; position: relative; display: block; width: 100%; aspect-ratio: 270 / 134; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: 0 3px 0 #1c110a, 0 6px 10px rgba(0, 0, 0, 0.55); font-size: 1em; cursor: pointer; }
+.tabuleiro:hover:not(:disabled) { background: none; filter: brightness(1.08); }
+.tabuleiro:focus-visible { outline: 3px solid #fff3cf; outline-offset: 2px; }
+.tabuleiro__arte { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.tabuleiro__lugar { position: absolute; display: grid; place-items: center; width: 2.5em; height: 2.5em; }
+.tabuleiro__lugar > * { grid-area: 1 / 1; }
+.tabuleiro__trevo { width: 100%; height: 100%; }
+.tabuleiro__lugar .mercadoria { width: 62%; height: 62%; }
+.tabuleiro__lugar--apple { left: 4.5%; top: 9%; }
+.tabuleiro__lugar--chicken { right: 4.5%; top: 9%; }
+.tabuleiro__lugar--cheese { left: 4.5%; bottom: 9%; }
+.tabuleiro__lugar--bread { right: 4.5%; bottom: 9%; }
+.tabuleiro__lugar--contrabando { left: calc(50% - 1em); top: -4%; width: 2em; height: 2em; }
+/* Com mercadoria, o lugar vira uma pilha de cartas: cada carta a mais aparece por baixo da de cima. */
+.tabuleiro__lugar--cheio:not(.tabuleiro__lugar--contrabando) { width: 2.35em; height: 2.75em; background: #f8f0db; border: 0.2em solid #4ab2c2; border-radius: 0.25em; box-shadow: 0 0 0 1px #2b170c, calc(var(--pilha) * 0.11em) calc(var(--pilha) * 0.11em) 0 0 #2f8593, calc(var(--pilha) * 0.11em + 1px) calc(var(--pilha) * 0.11em + 1px) 0 1px #2b170c, 0 0.25em 0.4em rgba(0, 0, 0, 0.5); }
+.tabuleiro__lugar--cheio .mercadoria { width: 96%; height: 80%; margin-bottom: 0.2em; }
+.tabuleiro__lugar b { place-self: end; z-index: 1; min-width: 1.35em; margin: 0 -0.35em -0.35em 0; padding: 0 0.25em; background: #ecb52b; color: var(--tinta); border-radius: 3px; box-shadow: 0 0 0 1px #2b170c; font: bold max(0.74rem, 0.95em)/1.3 Georgia, serif; }
+.tabuleiro__coroa { place-self: start; z-index: 1; width: 1.5em; height: 1.5em; margin: -0.75em 0 0 -0.55em; rotate: -14deg; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
+.tabuleiro__lugar--contrabando.tabuleiro__lugar--cheio { width: 1.9em; height: 2.7em; }
+.tabuleiro__lugar--contrabando .card-back { width: 100%; border-radius: 3px; box-shadow: calc(var(--pilha) * 0.09em) calc(var(--pilha) * 0.09em) 0 #4b2710, 0 0.2em 0.4em rgba(0, 0, 0, 0.6); }
+.tabuleiro__lugar--contrabando b { background: #b5302b; color: #fff6e0; }
+
+.moedas-na-mesa { grid-area: moedas; display: flex; justify-content: center; margin-top: 0.4em; }
+.moeda { flex-shrink: 0; width: 1.55em; margin-left: -0.5em; }
+.moeda:first-child { margin-left: 0; }
+.moeda:nth-child(even) { translate: 0 0.3em; }
+
+/* Baralho e descarte no meio da mesa; quando uma bolsa entra em jogo, abrem espaço para ela */
+.pilhas { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2); pointer-events: none; }
+.pilha { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: #d9cfae; transition: transform 0.3s ease-out; }
+.pilha__cartas { --carta: clamp(2.7rem, 15cqh, 5.4rem); width: var(--carta); aspect-ratio: 211 / 336; border: 2px dashed rgba(239, 226, 194, 0.3); border-radius: 6px; }
+.pilha__cartas:has(.card-back) { border-color: transparent; }
+.pilha__cartas .card-back { width: 100%; box-shadow: calc(var(--altura) * 0.4px) calc(var(--altura) * 1px) 0 #6b3c1d, calc(var(--altura) * 0.4px + 1px) calc(var(--altura) * 1px + 1px) 0 1px #1c110a, 0 calc(var(--altura) * 1px + 5px) 9px rgba(0, 0, 0, 0.55); }
+.pilha--descarte .card-back { rotate: 7deg; }
+.pilhas--ao-lado { justify-content: space-between; padding: 0 29%; }
+.pilhas--ao-lado .pilha { transform: scale(0.8); opacity: 0.85; }
 
 .mesa__centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.mesa__bolsa { width: clamp(6.5rem, 40cqh, 15rem); animation: pegar 0.32s ease-out; transition: transform 0.3s; }
+.mesa__bolsa { width: clamp(6rem, 34cqh, 14rem); animation: pegar 0.32s ease-out; transition: transform 0.3s; }
 .mesa__bolsa--1 { transform: rotate(-2deg) scale(1.04); }
 .mesa__bolsa--2 { transform: rotate(3deg) scale(1.09); }
 .mesa__bolsa--aberta { transform: translateY(1.6rem) scale(0.9); }
@@ -164,9 +197,9 @@
 @keyframes devolver { 0%, 55% { transform: none; opacity: 1; } 100% { transform: translate(calc(var(--de-x) * 1cqw), calc(var(--de-y) * 1cqh)) scale(0.35); opacity: 0.3; } }
 .mesa__legenda { margin: 0; text-align: center; font-size: 1.2rem; font-weight: bold; color: #fff1d3; }
 
-.balao { position: absolute; bottom: calc(100% - 0.4rem); z-index: 6; padding: 0.35rem 0.75rem; background: #fffaf0; color: var(--tinta); border-radius: 14px; font-weight: bold; width: max-content; max-width: 14rem; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); overflow-wrap: anywhere; animation: balao 0.22s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.balao { font-size: 1rem; position: absolute; bottom: calc(100% - 0.4rem); z-index: 6; padding: 0.35rem 0.75rem; background: #fffaf0; color: var(--tinta); border-radius: 14px; font-weight: bold; width: max-content; max-width: 14rem; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); overflow-wrap: anywhere; animation: balao 0.22s cubic-bezier(0.2, 1.8, 0.4, 1); }
 .balao::after { content: ''; position: absolute; top: 100%; left: 50%; border: 8px solid transparent; border-top-color: #fffaf0; border-bottom: 0; translate: -50% -1px; }
-.lugar--alto .balao { bottom: auto; top: 0.6rem; left: 72%; }
+.lugar--alto .balao { bottom: auto; top: 0.5rem; left: calc(100% + 0.3rem); }
 .lugar--alto .balao::after { top: 50%; left: -8px; border: 8px solid transparent; border-right-color: #fffaf0; border-left: 0; translate: 0 -50%; }
 @keyframes balao { from { transform: scale(0.4); opacity: 0; } }
 
@@ -188,7 +221,7 @@
 .carimbo--mentira { color: var(--mentira); --giro: -9deg; }
 @keyframes carimbar { from { transform: translateY(-50%) rotate(var(--giro)) scale(2.4); opacity: 0; } to { transform: translateY(-50%) rotate(var(--giro)) scale(1); opacity: 1; } }
 .revelacao__conta { position: absolute; bottom: 4%; margin: 0; max-width: 92%; padding: 0.4rem 0.9rem; background: var(--papel); color: var(--tinta); border-radius: 4px; font-weight: bold; font-size: 1.05rem; text-align: center; }
-.revelacao--fechada { inset: auto 0 8%; background: none; }
+.revelacao--fechada { inset: auto 0 31%; background: none; }
 .revelacao--fechada strong, .revelacao--fechada span { padding: 0.25rem 0.9rem; background: var(--papel); color: var(--tinta); }
 .revelacao--fechada strong { font-size: 1.15rem; border-radius: 4px 4px 0 0; }
 .revelacao--fechada span { border-radius: 4px; }
@@ -207,8 +240,10 @@
 .moedas { padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--latao); color: #38220a; font-weight: bold; }
 .contador { display: flex; align-items: center; gap: 0.3rem; }
 .contador__valor { min-width: 2.6rem; text-align: center; font-size: 1.6rem; font-weight: bold; color: #ffe2a0; font-variant-numeric: tabular-nums; }
-.ficha { width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; border: 3px dashed #7a5319; background: radial-gradient(circle at 35% 30%, #ffe9b3, var(--latao) 60%); color: #38220a; font-size: 1rem; }
-.ficha:hover:not(:disabled) { background: #ffe9b3; color: #38220a; }
+.ficha { width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; border: 5px solid var(--borda-da-moeda); background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.4), transparent 55%), var(--miolo-da-moeda); box-shadow: 0 3px 0 #241a14, inset 0 0 0 1px rgba(0, 0, 0, 0.5); color: #fff6e0; text-shadow: 0 1px 2px #000; font-size: 1.05rem; font-weight: bold; }
+.ficha--1 { --borda-da-moeda: #b9bcc0; --miolo-da-moeda: #6f747a; }
+.ficha--5 { --borda-da-moeda: #c97b4e; --miolo-da-moeda: #8c4a2b; }
+.ficha:hover:not(:disabled) { background: var(--borda-da-moeda); color: #fff; }
 .item-mesa { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; min-height: 2.2rem; background: var(--papel); color: var(--tinta); border: 0; border-bottom: 4px solid var(--verdade); border-radius: 4px; font: bold 0.88rem Georgia, serif; }
 .item-mesa--illegal { border-bottom-color: var(--mentira); }
 button.item-mesa { opacity: 0.72; }
@@ -312,11 +347,13 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
 /* Cartas: tudo cresce junto com a largura, e o desenho da mercadoria manda */
 .good-card { --carta: 7.6rem; width: var(--carta); }
 .good-card--small { --carta: 5.4rem; }
-.good-card__value { font-size: calc(var(--carta) * 0.17); }
-.good-card__penalty { font-size: calc(var(--carta) * 0.14); }
-.good-card__illustration { position: absolute; left: 14%; top: 45.5%; width: 72%; height: 35%; filter: drop-shadow(0 2px 2px rgba(43, 27, 16, 0.45)); }
-.good-card__name { position: absolute; left: 0; right: 0; bottom: 11.8%; font-size: calc(var(--carta) * 0.115); line-height: 1; }
+.good-card__value, .good-card__penalty { left: 6%; width: 14.5%; height: 9%; rotate: -5deg; font-family: Georgia, serif; line-height: 1; }
+.good-card__value { top: 8.4%; font-size: calc(var(--carta) * 0.17); color: #fffdf4; text-shadow: 0 0 2px #000, 0 1px 2px #000, 1px 0 1px #000, -1px 0 1px #000; }
+.good-card__penalty { top: 23.6%; font-size: calc(var(--carta) * 0.13); color: #ff6152; }
+.good-card__illustration { position: absolute; left: 13%; top: 41%; width: 74%; height: 41%; }
+.good-card__name { position: absolute; left: 0; right: 0; bottom: 8.5%; color: var(--tinta); font-size: calc(var(--carta) * 0.115); line-height: 1; }
 .good-card__royal-note { display: block; font-size: 0.78em; }
+.good-card--royal .good-card__illustration { top: 38.5%; height: 38%; }
 .good-card__badge { top: 1.5%; right: 4%; font-size: calc(var(--carta) * 0.2); line-height: 1; }
 
 /* Descarte e carregamento: a mão na beira da mesa, o destino no meio */
@@ -358,17 +395,16 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
 .placement-zone > * { position: relative; }
 .placement-zone--drag-over, .placement-zone--armada { outline: 4px dashed #fff3cf; outline-offset: -9px; }
 .placement-zone--trash, .placement-zone--trash .placement-zone__counter { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-.placement-zone__bolsa { width: clamp(4rem, 32cqh, 10rem); flex-shrink: 0; }
+.placement-zone__bolsa { width: clamp(4rem, 27cqh, 9rem); flex-shrink: 0; }
 .placement-zone > .placement-zone__counter { position: static; flex-shrink: 0; white-space: nowrap; font-size: 1.05rem; line-height: 1.2; color: #fff1d3; }
-.placement-zone__cartas { --carta: clamp(3.2rem, 20cqh, 6rem); flex: 0 1 auto; min-width: 0; display: flex; }
+.placement-zone__cartas { --carta: clamp(3.2rem, 15.5cqh, 6rem); flex: 0 1 auto; min-width: 0; display: flex; }
 .placement-zone__cartas .card-slot { flex: 0 1 calc(var(--carta) + 0.4rem); min-width: 0; margin: 0; justify-content: flex-start; cursor: pointer; }
 .placement-zone__cartas .card-slot:last-child { flex: 0 0 var(--carta); }
 .placement-zone__cartas .good-card, .placement-zone__cartas .card-back { --carta: inherit; width: var(--carta); }
 .placement-zone--trash .card-slot__inner { animation: none; box-shadow: 0 0 14px 4px rgba(255, 150, 50, 0.7); }
 .card-slot__fogo { position: absolute; top: -0.8rem; left: calc(var(--carta) - 1.1rem); width: 1.9rem; height: 1.9rem; pointer-events: none; }
-.card-back { aspect-ratio: 211 / 336; border: 0; border-radius: 6px; background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.16) 0 4px, transparent 4px 9px), #6b4a2a; box-shadow: inset 0 0 0 4px #3a2414, inset 0 0 0 6px #a98554, 0 4px 8px rgba(0, 0, 0, 0.45); }
-.card-back__emblem { display: flex; }
-.card-back__emblem .icone { width: 1.7rem; height: 1.7rem; opacity: 0.8; }
+.card-back { aspect-ratio: 211 / 336; border: 0; border-radius: 6px; background: #7a4522; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); }
+.card-back svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
 
 /* Declaração */
 .declarar__tipo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; width: 6.4rem; height: 6.4rem; padding: 0.4rem; background: var(--papel); color: var(--tinta); border: 0; border-radius: 6px; font: bold 0.95rem Georgia, serif; opacity: 0.78; }
@@ -444,24 +480,37 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
   .faixa__botao .icone { width: 1.4rem; height: 1.4rem; }
   .faixa__aviso { left: 1.3rem; }
   .mesa { gap: 0.35rem; }
-  .mesa__tampo { --meio-lugar: 2.95rem; min-height: 270px; }
+  .mesa__tampo { --u: 14px; --meio-lugar: 2.85rem; --meia-altura: 3.4rem; min-height: 270px; }
   .mesa__tapete { inset: 25% 19%; }
   .mesa__legenda { font-size: 1.02rem; line-height: 1.2; }
-  .lugar { width: 5.6rem; }
-  .lugar--deitado { width: 12rem; column-gap: 0.45rem; }
-  .lugar--deitado .lugar__nome { flex-direction: row; gap: 0.4rem; }
-  .lugar__nome { flex-direction: column; gap: 0; padding: 0.05rem 0.4rem; border-bottom-width: 4px; font-size: 0.82rem; line-height: 1.25; }
+  /* No celular o tabuleiro encolhe para os quatro cantos, e a bolsa (ou o Xerife) fica na frente do mercador. */
+  .lugar, .lugar--direita { width: 5.6rem; grid-template: 'tabuleiro' 4.5rem 'nome' auto 'nota' auto / 5.6rem; gap: 0; }
+  .lugar--deitado { width: 11.2rem; grid-template: 'tabuleiro nome' auto 'tabuleiro nota' auto / 5.6rem minmax(0, 1fr); column-gap: 0.4rem; justify-items: start; align-content: center; }
+  .mesa__tampo--sala .lugar { width: 5.6rem; }
+  .tabuleiro { height: 4.5rem; aspect-ratio: auto; }
+  .tabuleiro__lugar { width: 1.6rem; height: 1.6rem; }
+  .tabuleiro__lugar--cheio:not(.tabuleiro__lugar--contrabando) { width: 1.55rem; height: 1.75rem; border-width: 2px; }
+  .tabuleiro__lugar--contrabando.tabuleiro__lugar--cheio { left: calc(50% - 0.6rem); width: 1.2rem; height: 1.7rem; }
+  .tabuleiro__lugar b { font-size: 0.72rem; }
+  .lugar__peca, .lugar__peca--xerife { grid-area: tabuleiro; align-self: end; justify-self: center; z-index: 2; width: 2.1rem; margin: 0 0 0.2rem; rotate: none !important; }
+  .lugar__peca--xerife { width: 2.05rem; margin-bottom: 0; }
+  .tabuleiro__lugar--contrabando b { place-self: start end; margin: -0.2rem -0.45rem 0 0; }
+  .tabuleiro__coroa { width: 1rem; height: 1rem; margin: -0.5rem 0 0 -0.4rem; }
+  .mesa__tampo--sala .lugar__peca { align-self: center; width: 2.9rem; margin: 0; }
+  .moedas-na-mesa { display: none; }
+  .lugar__nome { grid-area: nome; flex-direction: column; gap: 0; margin: 0.25rem 0 0; padding: 0.02rem 0.4rem; font-size: 0.82rem; line-height: 1.2; }
+  .lugar--deitado .lugar__nome { align-self: end; max-width: 7rem; margin: 0 0 0.2rem; padding: 0.15rem 0.45rem; }
   .lugar__quem { max-width: 100%; }
-  .lugar__nota { margin-top: 0.05rem; font-size: 0.8rem; line-height: 1.1; }
-  .barraca { font-size: 0.8rem; }
-  .barraca__item { display: none; }
-  .barraca__total { display: flex; }
-  .mesa__centro .reis { width: 52cqw; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.6rem; }
-  .mesa__centro .reis__mercadoria > .mercadoria { width: 1.7rem; height: 1.7rem; }
-  .mesa__centro .reis__linha { font-size: 0.74rem; line-height: 1.15; }
-  .mesa__centro .reis__nota { display: none; }
+  .lugar--deitado .lugar__nome { width: max-content; }
+  .lugar__nota { max-width: 4.9rem; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.1; }
+  .lugar--deitado .lugar__nota { align-self: start; text-align: left; }
+  .pilhas { gap: 0.9rem; }
+  .pilha__cartas { --carta: clamp(2rem, 12cqh, 3rem); }
+  .pilha small { font-size: 0.72rem; }
+  .pilhas--ao-lado { display: none; }
   /* Balão comprido nasce encostado no lado de quem fala e cresce para dentro da mesa. */
   .balao { max-width: min(12rem, 56cqw); font-size: 0.9rem; }
+  .lugar--alto .balao { left: 6rem; }
   .lugar--direita .balao { right: 0; }
   .lugar--direita .balao::after { left: auto; right: 1.8rem; }
   .lugar--esquerda .balao { left: 0; }

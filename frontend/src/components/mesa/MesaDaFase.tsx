@@ -1,6 +1,9 @@
 import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import Bolsa from './Bolsa';
-import QuadroDosReis from './QuadroDosReis';
+import Baralho from './Baralho';
+import { Moedas } from './Moedas';
+import Tabuleiro from './Tabuleiro';
+import { XerifeEmPe } from './Xerife';
 import Icone from '../Icone';
 import GoodCard from '../GoodCard';
 import GoodIcon from '../goodIcons';
@@ -44,7 +47,6 @@ interface Props {
   centro?: ReactNode;
   // Troca o tapete por um destino de cartas (a bolsa ou o fogo).
   tapete?: ReactNode;
-  mostrarReis?: boolean;
   children?: ReactNode;
 }
 
@@ -58,16 +60,23 @@ export function posicaoNaMesa(indice: number, total: number) {
   return { x: RAIO_X * Math.cos(angulo), y: RAIO_Y * Math.sin(angulo) };
 }
 
-// Mesma ordem de sempre: a dos jogadores na sala, começando pelo Xerife no alto da mesa.
-export function emVoltaDaMesa(players: Player[], sheriffId: string): Player[] {
+// O Xerife fica sempre no alto, para todos saberem para onde olhar. Quem está vendo senta embaixo, junto da
+// própria mão de cartas, e os outros seguem a ordem da sala.
+export function emVoltaDaMesa(players: Player[], sheriffId: string, viewerPlayerId: string): Player[] {
   const inicio = Math.max(0, players.findIndex((player) => player.id === sheriffId));
-  return [...players.slice(inicio), ...players.slice(0, inicio)];
+  const roda = [...players.slice(inicio), ...players.slice(0, inicio)];
+  const eu = roda.findIndex((player) => player.id === viewerPlayerId);
+  if (eu > 0) roda.splice(Math.floor(players.length / 2), 0, ...roda.splice(eu, 1));
+  return roda;
 }
 
 export function declaracaoDe(player: Player): string {
   if (!player.declaration) return '';
   return quantos(player.declaration.quantity, player.declaration.declaredGoodId);
 }
+
+// O servidor conta só quantas cartas há nas pilhas, nunca quais.
+const quantasNaPilha = (pilha: unknown): number => (pilha as { count?: number }).count ?? 0;
 
 const payloadDe = (acao: MatchAction) => acao.payload as unknown as InspectionActionPayload;
 
@@ -84,27 +93,6 @@ function Resumo({ goods, revelarIlicitos }: { goods: Good[]; revelarIlicitos: bo
   );
 }
 
-// A barraca à vista de todos: legais por tipo, contrabando só em quantidade, e a coroa de quem está na frente.
-function Barraca({ player, coroas }: { player: Player; coroas: Set<string> }) {
-  if (player.stall.length === 0) return null;
-  return (
-    <span className="barraca">
-      {aggregateGoodsForDisplay(player.stall, false).map((grupo) => (
-        <span key={grupo.key} className="barraca__item" title={`${grupo.name}: ${grupo.count}`}>
-          {grupo.goodId ? <GoodIcon goodId={grupo.goodId} /> : <Icone nome="contrabando" />}
-          {grupo.count}
-          {grupo.goodId && coroas.has(grupo.goodId) && <Icone nome="coroa" className="barraca__coroa" />}
-        </span>
-      ))}
-      <span className="barraca__total">
-        <Icone nome="barraca" />
-        {player.stall.length}
-        {coroas.size > 0 && <><Icone nome="coroa" />{coroas.size}</>}
-      </span>
-    </span>
-  );
-}
-
 function MesaDaFase(props: Props) {
   const { mesa, acoes, nota, alvoId, podePegar, onPegar } = props;
   const { room, viewerPlayerId, presentes, baloes } = mesa;
@@ -113,14 +101,13 @@ function MesaDaFase(props: Props) {
   const [lembreteDe, setLembreteDe] = useState<string | null>(null);
   const estrelasRef = useRef<Map<string, HTMLButtonElement>>(new Map());
 
-  const lugares = emVoltaDaMesa(room.players, match.sheriffIds[0]);
+  const lugares = emVoltaDaMesa(room.players, match.sheriffIds[0], viewerPlayerId);
   const souXerife = match.sheriffIds.includes(viewerPlayerId);
   const eu = room.players.find((player) => player.id === viewerPlayerId);
   const resultados = acoes.filter((acao) => acao.round === match.round && (acao.type === 'inspect' || acao.type === 'pass'));
   const resultadoDe = (player: Player) => resultados.find((acao) => acao.playerId === player.id);
   const centroId = props.minhaBolsaNoCentro ? viewerPlayerId : alvoId;
   const coroas = publicCrowns(mesa.placar);
-  const coroasDe = (id: string) => new Set(coroas.filter((coroa) => coroa.kings.includes(id)).map((coroa) => coroa.goodId));
 
   // Quem pode ver o quê: a própria bolsa só o dono; a dos outros só depois de aberta pelo Xerife.
   const conteudoAoEspiar = (player: Player): ReactNode => {
@@ -181,13 +168,13 @@ function MesaDaFase(props: Props) {
         <button
           ref={(elemento) => { if (elemento) estrelasRef.current.set(player.id, elemento); }}
           type="button"
-          className="lugar__peca lugar__peca--ver"
+          className="lugar__peca lugar__peca--ver lugar__peca--xerife"
           onPointerEnter={espiar.onPointerEnter}
           onPointerLeave={espiar.onPointerLeave}
           onClick={() => setLembreteDe(player.id)}
           aria-label={`${player.name}: ver o que ${match.isSixPlayerVariant ? 'o Fiscal' : 'o Xerife'} pode fazer`}
         >
-          <span className="lugar__estrela" style={{ borderColor: player.color }}><Icone nome="estrela" /></span>
+          <XerifeEmPe fiscal={match.isSixPlayerVariant} />
         </button>
       );
     }
@@ -220,10 +207,12 @@ function MesaDaFase(props: Props) {
           const noPlacar = mesa.placar.find((item) => item.id === player.id) ?? player;
           const ausente = presentes !== null && !player.isBot && !presentes.includes(player.id);
           return (
-            // Quem senta no alto e embaixo fica com a bolsa ao lado do nome, para sobrar mesa no meio.
-            <div key={player.id} className={`lugar${Math.abs(x) < 1 ? ' lugar--deitado' : ''}${indice === 0 ? ' lugar--alto' : ''}${x > 1 ? ' lugar--direita' : x < -1 ? ' lugar--esquerda' : ''}${ausente ? ' lugar--ausente' : ''}`} style={{ left: `clamp(var(--meio-lugar), ${50 + x}%, 100% - var(--meio-lugar))`, top: `${50 + y}%` }}>
+            // Cada um tem o seu canto: o tabuleiro, a bolsa do lado de dentro da mesa, as moedas e o nome.
+            <div key={player.id} className={`lugar${Math.abs(x) < 1 ? ' lugar--deitado' : ''}${indice === 0 ? ' lugar--alto' : ''}${x > 1 ? ' lugar--direita' : x < -1 ? ' lugar--esquerda' : ''}${ausente ? ' lugar--ausente' : ''}`} style={{ left: `clamp(var(--meio-lugar), ${50 + x}%, 100% - var(--meio-lugar))`, top: `clamp(var(--meia-altura), ${50 + y}%, 100% - var(--meia-altura))` }}>
               {balao && <span key={balao.chave} className="balao">{balao.texto ?? TABLE_REACTIONS[balao.reaction]}</span>}
+              <Tabuleiro cor={player.color ?? COR_PADRAO} dono={player.name} goods={noPlacar.stall} coroas={coroas} jogadorId={player.id} onAbrir={() => mesa.onVerBarraca(player.id)} />
               {peca(player)}
+              <Moedas total={noPlacar.coins} />
               <button type="button" className="lugar__nome" style={{ borderColor: player.color }} onClick={() => mesa.onVerBarraca(player.id)} title={`Ver a barraca de ${player.name}`}>
                 <span className="lugar__quem">
                   {player.name}
@@ -236,12 +225,11 @@ function MesaDaFase(props: Props) {
               <span className="lugar__nota">
                 {match.sheriffIds.includes(player.id) ? (match.isSixPlayerVariant ? 'Fiscal' : 'Xerife') : nota(player)}
               </span>
-              <Barraca player={noPlacar} coroas={coroasDe(player.id)} />
             </div>
           );
         })}
+        {!props.tapete && <Baralho baralho={quantasNaPilha(match.deck)} descarte={quantasNaPilha(match.discard)} aoLado={Boolean(centroId)} />}
         <div className="mesa__centro">
-          {props.mostrarReis && <QuadroDosReis players={mesa.placar} comReais={room.settings.royalGoodsEnabled} />}
           {props.minhaBolsaNoCentro && eu && (
             <button type="button" className="mesa__bolsa mesa__bolsa--minha" {...aoEspiar(eu.id)} aria-label="Ver a sua bolsa">
               <Bolsa cor={eu.color ?? COR_PADRAO} />

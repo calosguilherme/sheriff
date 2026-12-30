@@ -2,9 +2,9 @@ import type { Good } from '../../../shared/game/types.js';
 import GoodIcon from './goodIcons';
 import Icone from './Icone';
 import { findGoodById } from '../../../shared/game/rules.ts';
-import legalFrame from '../assets/cards/legal-frame.png';
-import illegalFrame from '../assets/cards/illegal-frame.png';
-import royalFrame from '../assets/cards/royal-frame.png';
+import legalFrame from '../assets/cards/carta-legal.webp';
+import illegalFrame from '../assets/cards/carta-ilegal.webp';
+import royalFrame from '../assets/cards/carta-real.webp';
 
 interface Props {
   good: Good;
@@ -44,7 +44,7 @@ function GoodCard({ good, selected, small, onClick }: Props) {
         {good.value}
       </span>
       <span className="good-card__penalty" title="Penalidade">
-        {good.penalty}
+        -{good.penalty}
       </span>
 
       <div className="good-card__illustration">

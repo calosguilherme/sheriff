@@ -127,7 +127,7 @@ input[type='number']::-webkit-outer-spin-button {
 
 /* Carta de mercadoria: a moldura (legal/contrabando/Mercadoria Real) é a própria imagem de
    fundo (background-image definido inline em GoodCard.tsx a partir de frontend/src/assets/cards),
-   recortada do material oficial; todo o conteúdo dinâmico (valor, penalidade, ilustração, nome)
+   montada a partir da moldura original (carta-*.webp); todo o conteúdo dinâmico (valor, penalidade, ilustração, nome)
    é posicionado por porcentagem sobre as áreas em branco já desenhadas na imagem. */
 .good-card {
   display: block;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import GoodCard from '../GoodCard';
 import CardBack from '../CardBack';
 import type { Good, InspectionActionPayload, MatchAction, Player } from '../../../../shared/game/types.js';
-import illegalFrame from '../../assets/cards/illegal-frame.png';
+import illegalFrame from '../../assets/cards/carta-ilegal.webp';
 import { nameOf } from '../../utils/playerDisplay';
 import { tocar } from '../../som';
 

@@ -83,7 +83,7 @@ function Fiscalizacao({ mesa, revelacao, acoes, onRevelacaoFim, onAction, onAdva
     return minhaVez ? `${botoes} de 3 botões abertos. Ainda dá tempo de oferecer.` : `${botoes} de 3 botões abertos.`;
   };
 
-  const lugares = emVoltaDaMesa(room.players, match.sheriffIds[0]);
+  const lugares = emVoltaDaMesa(room.players, match.sheriffIds[0], viewerPlayerId);
   const origem = posicaoNaMesa(Math.max(0, lugares.findIndex((player) => player.id === alvoId)), lugares.length);
 
   return (
@@ -99,7 +99,6 @@ function Fiscalizacao({ mesa, revelacao, acoes, onRevelacaoFim, onAction, onAdva
       }
       onPegar={(playerId) => mexer(playerId, 0)}
       aperto={minhaVez && botoes > 0}
-      mostrarReis={!alvo}
       comFalas
       centro={
         <>

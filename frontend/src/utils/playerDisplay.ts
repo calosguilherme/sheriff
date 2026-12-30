@@ -12,5 +12,5 @@ export function colorOf(players: Player[], playerId: string): string | undefined
 
 // A cor da bolsa é escura demais para letras sobre madeira; clareada, continua a mesma família.
 export function textColor(color: string | undefined): string | undefined {
-  return color && `color-mix(in srgb, ${color} 65%, white)`;
+  return color && `color-mix(in srgb, ${color} 50%, white)`;
 }

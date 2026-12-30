@@ -241,7 +241,7 @@ function CardPlacementBoard({
   );
 
   return (
-    <MesaDaFase mesa={mesa} titulo={titulo} acoes={mesa.room.currentMatch!.actions} nota={nota} tapete={destino}>
+    <MesaDaFase mesa={mesa} titulo={titulo} acoes={mesa.room.currentMatch!.actions} nota={nota} tapete={destino} alvoId={destination === 'bag' ? mesa.viewerPlayerId : undefined}>
       <div className={`mao bancada--${destination === 'bag' ? 'bolsa' : 'descarte'}`}>
         <div className="mao__texto">
           <h2>{titulo}</h2>
