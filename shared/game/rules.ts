@@ -150,7 +150,7 @@ export function buildOfficialDeck(playerCount: number, royalGoodsEnabled = false
   return deck;
 }
 
-const KING_QUEEN_BONUS: Record<string, { king: number; queen: number }> = {
+export const KING_QUEEN_BONUS: Record<string, { king: number; queen: number }> = {
   apple: { king: 20, queen: 10 },
   cheese: { king: 15, queen: 10 },
   bread: { king: 15, queen: 10 },
@@ -159,6 +159,14 @@ const KING_QUEEN_BONUS: Record<string, { king: number; queen: number }> = {
 
 export function findGoodById(goodId: string): Good | undefined {
   return allGoodsIncludingRoyal.find((good) => good.id === goodId);
+}
+
+// Contrabando de outra pessoa: dá para saber que está lá, não qual é.
+export const hiddenIllicit: Good = { id: 'illicit', name: 'Ilícito', type: 'illegal', value: 0, penalty: 0, description: '' };
+
+// Como findGoodById, mas aceita também o contrabando de nome escondido.
+export function findSeenGood(goodId: string): Good | undefined {
+  return goodId === hiddenIllicit.id ? hiddenIllicit : findGoodById(goodId);
 }
 
 export function isLegalGood(good: Good): boolean {
@@ -311,17 +319,15 @@ export function buildFiscalPairings(playerIds: string[]): string[][] {
 }
 
 // Paleta de cores de identificação por jogador, sorteada e fixa para toda a partida (até 6
-// jogadores por sala). Escolhida para se destacar do fundo escuro e não colidir com o dourado
-// (moeda) nem o vermelho (erro/ilegal) já usados como cores semânticas na interface.
+// jogadores por sala). Uma cor por família, para nunca haver dois verdes ou dois roxos na mesma
+// mesa: a cor da bolsa é o que diz de quem ela é.
 export const PLAYER_COLOR_PALETTE: string[] = [
-  '#4fb0c6', // ciano
-  '#e8823a', // laranja
-  '#e0599b', // magenta/rosa
-  '#7ed957', // verde-limão
-  '#7a86e8', // azul-violeta
-  '#c77dea', // violeta
-  '#e0595a', // coral
-  '#5ad1a3', // verde-água
+  '#3d8fe0', // azul
+  '#d6402f', // vermelho
+  '#4fae3f', // verde
+  '#9257cf', // roxo
+  '#f2a03a', // laranja
+  '#f3a3c6', // rosa-claro
 ];
 
 export function assignPlayerColors(players: Player[]): void {

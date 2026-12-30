@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import GoodIcon from './goodIcons';
+import Icone from './Icone';
 import ConfirmModal from './ConfirmModal';
 import SheriffActionsReminder from './SheriffActionsReminder';
 import IconPopover from './IconPopover';
 import type { Player } from '../../../shared/game/types.js';
 import { aggregateGoodsForDisplay } from '../utils/aggregateGoods';
+import { textColor } from '../utils/playerDisplay';
 
 interface Props {
   players: Player[];
@@ -13,14 +15,16 @@ interface Props {
   isSixPlayerVariant?: boolean;
   canStartVote: boolean;
   onStartVote: (targetPlayerId: string) => void;
+  // Jogador cuja barraca já aparece aberta.
+  aberto?: string;
 }
 
 function initialsOf(name: string): string {
   return name.trim().slice(0, 2).toUpperCase();
 }
 
-function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, canStartVote, onStartVote }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, canStartVote, onStartVote, aberto }: Props) {
+  const [expandedId, setExpandedId] = useState<string | null>(aberto ?? null);
   const [voteTargetId, setVoteTargetId] = useState<string | null>(null);
   const [sheriffInfoOpenFor, setSheriffInfoOpenFor] = useState<string | null>(null);
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
@@ -30,7 +34,6 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
 
   return (
     <div className="panel-ornate player-rail">
-      <h3>Jogadores</h3>
       {players.map((player) => {
         const isSelf = player.id === viewerPlayerId;
         const isSheriff = sheriffIds.includes(player.id);
@@ -49,7 +52,7 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                 {initialsOf(player.name)}
               </div>
               <div className="player-rail__info">
-                <div className="player-rail__name" style={color ? { color } : undefined}>
+                <div className="player-rail__name" style={{ color: textColor(color) }}>
                   <span>
                     {player.name}
                     {player.isBot && ' (Bot)'}
@@ -68,7 +71,9 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                           event.stopPropagation();
                           setSheriffInfoOpenFor((current) => (current === player.id ? null : player.id));
                         }}
-                      />
+                      >
+                        <Icone nome="estrela" />
+                      </button>
                       {sheriffInfoOpenFor === player.id && (
                         <IconPopover
                           anchorRef={{ current: sheriffButtonRefs.current.get(player.id) ?? null }}
@@ -81,8 +86,8 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                   )}
                 </div>
                 <div className="player-rail__stats">
-                  <span className="gold-badge">{player.coins}</span>
-                  <span title="Total de mercadorias na barraca">🎪 {player.stall.length}</span>
+                  <span><Icone nome="moeda" /> {player.coins}</span>
+                  <span title="Total de mercadorias na barraca"><Icone nome="barraca" /> {player.stall.length}</span>
                 </div>
               </div>
               {!isSelf && !player.isBot && (
@@ -100,7 +105,7 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                     title="Mais opções"
                     aria-label="Mais opções"
                   >
-                    ⋮
+                    <Icone nome="mais" />
                   </button>
                   {menuOpenFor === player.id && (
                     <IconPopover
@@ -134,7 +139,7 @@ function PlayerRail({ players, viewerPlayerId, sheriffIds, isSixPlayerVariant, c
                     {group.goodId ? (
                       <GoodIcon goodId={group.goodId} style={{ width: '1.2rem', height: '1.2rem' }} />
                     ) : (
-                      <span className="contraband-badge" />
+                      <Icone nome="contrabando" />
                     )}
                     <span>
                       {group.name} ×{group.count}

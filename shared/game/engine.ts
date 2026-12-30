@@ -30,6 +30,14 @@ export function getNextSheriff(players: Player[], currentSheriffId: string): str
   return players[index + 1].id;
 }
 
+export function shuffle<T>(cards: T[]): T[] {
+  for (let i = cards.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+
 export function dealInitialHands(deck: Good[], players: Player[], handSize: number = HAND_SIZE): void {
   players.forEach((player) => {
     player.hand = deck.splice(0, handSize);
@@ -40,7 +48,7 @@ export function drawUpToHandSize(player: Player, deck: Good[], discard: Good[], 
   while (player.hand.length < handSize) {
     if (deck.length === 0) {
       if (discard.length === 0) return;
-      deck.push(...discard.splice(0, discard.length));
+      deck.push(...shuffle(discard.splice(0, discard.length)));
     }
     const card = deck.shift();
     if (!card) return;

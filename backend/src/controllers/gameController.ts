@@ -1,10 +1,13 @@
 import {
   autoResolveBots,
   castVoteKick,
+  demandBribe,
   endRound,
   fiscalDecision,
   getFinalResults,
+  handleBag,
   offerBribe,
+  reopenTable,
   sheriffDecision,
   startVoteKick,
   submitBag,
@@ -13,11 +16,13 @@ import {
   submitTransaction,
 } from '../services/gameService.ts';
 
-export async function submitTransactionHandler(req, res) {
+// Sem "async" de propósito: no Express 4, um erro dentro de função async derruba o servidor inteiro.
+export function submitTransactionHandler(req, res) {
   const { roomId } = req.params;
-  const { playerId, discardGoodIds } = req.body;
+  const { playerId } = req;
+  const { discardGoodIds } = req.body;
 
-  if (!playerId || !Array.isArray(discardGoodIds)) {
+  if (!Array.isArray(discardGoodIds)) {
     return res.status(400).json({ error: 'Missing or invalid transaction data' });
   }
 
@@ -26,14 +31,15 @@ export async function submitTransactionHandler(req, res) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitBagHandler(req, res) {
+export function submitBagHandler(req, res) {
   const { roomId } = req.params;
-  const { playerId, goodIds } = req.body;
+  const { playerId } = req;
+  const { goodIds } = req.body;
 
-  if (!playerId || !Array.isArray(goodIds)) {
+  if (!Array.isArray(goodIds)) {
     return res.status(400).json({ error: 'Missing or invalid bag data' });
   }
 
@@ -42,14 +48,15 @@ export async function submitBagHandler(req, res) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitDeclaration(req, res) {
+export function submitDeclaration(req, res) {
   const { roomId } = req.params;
-  const { playerId, declaration, bribe } = req.body;
+  const { playerId } = req;
+  const { declaration, bribe } = req.body;
 
-  if (!playerId || !declaration || typeof declaration.quantity !== 'number' || !declaration.declaredGoodId) {
+  if (!declaration || typeof declaration.quantity !== 'number' || !declaration.declaredGoodId) {
     return res.status(400).json({ error: 'Missing or invalid declaration data' });
   }
 
@@ -58,14 +65,15 @@ export async function submitDeclaration(req, res) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitBribe(req, res) {
+export function submitBribe(req, res) {
   const { roomId } = req.params;
-  const { playerId, bribe } = req.body;
+  const { playerId } = req;
+  const { bribe } = req.body;
 
-  if (!playerId || !bribe) {
+  if (!bribe) {
     return res.status(400).json({ error: 'Missing bribe data' });
   }
 
@@ -73,15 +81,34 @@ export async function submitBribe(req, res) {
   if (!result.success) {
     return res.status(400).json({ error: result.error });
   }
+  autoResolveBots(roomId);
 
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitSheriffDecision(req, res) {
-  const { roomId } = req.params;
-  const { sheriffId, targetPlayerId, decision, acceptBribe } = req.body;
+export function handleBagHandler(req, res) {
+  const sheriffId = req.playerId;
+  const { targetPlayerId, openStuds } = req.body;
+  const result = handleBag(req.params.roomId, sheriffId, targetPlayerId, openStuds);
+  if (!result.success) return res.status(400).json({ error: result.error });
+  autoResolveBots(req.params.roomId);
+  return res.status(200).json({ success: true });
+}
 
-  if (!sheriffId || !targetPlayerId || (decision !== 'inspect' && decision !== 'letPass')) {
+export function demandBribeHandler(req, res) {
+  const sheriffId = req.playerId;
+  const { targetPlayerId, gold } = req.body;
+  const result = demandBribe(req.params.roomId, sheriffId, targetPlayerId, gold);
+  if (!result.success) return res.status(400).json({ error: result.error });
+  return res.status(200).json({ success: true });
+}
+
+export function submitSheriffDecision(req, res) {
+  const { roomId } = req.params;
+  const sheriffId = req.playerId;
+  const { targetPlayerId, decision, acceptBribe } = req.body;
+
+  if (!targetPlayerId || (decision !== 'inspect' && decision !== 'letPass')) {
     return res.status(400).json({ error: 'Missing or invalid inspection decision' });
   }
 
@@ -90,14 +117,15 @@ export async function submitSheriffDecision(req, res) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitFiscalDecision(req, res) {
+export function submitFiscalDecision(req, res) {
   const { roomId } = req.params;
-  const { fiscalId, targetPlayerId, decision, acceptBribe } = req.body;
+  const fiscalId = req.playerId;
+  const { targetPlayerId, decision, acceptBribe } = req.body;
 
-  if (!fiscalId || !targetPlayerId || (decision !== 'inspect' && decision !== 'letPass')) {
+  if (!targetPlayerId || (decision !== 'inspect' && decision !== 'letPass')) {
     return res.status(400).json({ error: 'Missing or invalid fiscal decision' });
   }
 
@@ -106,54 +134,57 @@ export async function submitFiscalDecision(req, res) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function endRoundHandler(req, res) {
+export function endRoundHandler(req, res) {
   const { roomId } = req.params;
   const result = endRound(roomId);
   if (!result.success) {
     return res.status(400).json({ error: result.error });
   }
   autoResolveBots(roomId);
-  return res.status(200).json({ success: true, room: result.room, finished: result.finished });
+  return res.status(200).json({ success: true, finished: result.finished });
 }
 
-export async function startVoteKickHandler(req, res) {
+export function startVoteKickHandler(req, res) {
   const { roomId } = req.params;
-  const { initiatorId, targetPlayerId } = req.body;
+  const initiatorId = req.playerId;
+  const { targetPlayerId } = req.body;
 
-  if (!initiatorId || !targetPlayerId) {
-    return res.status(400).json({ error: 'Missing initiatorId or targetPlayerId' });
+  if (!targetPlayerId) {
+    return res.status(400).json({ error: 'Missing targetPlayerId' });
   }
 
   const result = startVoteKick(roomId, initiatorId, targetPlayerId);
   if (!result.success) {
     return res.status(400).json({ error: result.error });
   }
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function castVoteKickHandler(req, res) {
+export function castVoteKickHandler(req, res) {
   const { roomId } = req.params;
-  const { playerId, vote } = req.body;
+  const { playerId } = req;
+  const { vote } = req.body;
 
-  if (!playerId || (vote !== 'yes' && vote !== 'no')) {
-    return res.status(400).json({ error: 'Missing playerId or invalid vote' });
+  if (vote !== 'yes' && vote !== 'no') {
+    return res.status(400).json({ error: 'Invalid vote' });
   }
 
   const result = castVoteKick(roomId, playerId, vote);
   if (!result.success) {
     return res.status(400).json({ error: result.error });
   }
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function submitChatMessageHandler(req, res) {
+export function submitChatMessageHandler(req, res) {
   const { roomId } = req.params;
-  const { playerId, text } = req.body;
+  const { playerId } = req;
+  const { text } = req.body;
 
-  if (!playerId || typeof text !== 'string' || !text.trim()) {
+  if (typeof text !== 'string' || !text.trim()) {
     return res.status(400).json({ error: 'Missing or invalid chat message' });
   }
 
@@ -161,10 +192,16 @@ export async function submitChatMessageHandler(req, res) {
   if (!result.success) {
     return res.status(400).json({ error: result.error });
   }
-  return res.status(200).json({ success: true, room: result.room });
+  return res.status(200).json({ success: true });
 }
 
-export async function getResults(req, res) {
+export function rematchHandler(req, res) {
+  const result = reopenTable(req.params.roomId, req.playerId);
+  if (!result.success) return res.status(400).json({ error: result.error });
+  return res.status(200).json({ success: true });
+}
+
+export function getResults(req, res) {
   const { roomId } = req.params;
   const result = getFinalResults(roomId);
   if (!result.success) {

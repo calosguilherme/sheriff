@@ -9,3 +9,8 @@ export function nameOf(players: Player[], playerId: string): string {
 export function colorOf(players: Player[], playerId: string): string | undefined {
   return players.find((item) => item.id === playerId)?.color;
 }
+
+// A cor da bolsa é escura demais para letras sobre madeira; clareada, continua a mesma família.
+export function textColor(color: string | undefined): string | undefined {
+  return color && `color-mix(in srgb, ${color} 65%, white)`;
+}

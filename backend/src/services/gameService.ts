@@ -7,19 +7,23 @@ import {
   buildOfficialDeck,
   calculateFinalScores,
   determineWinner,
+  findGoodById,
   legalGoods,
   requiredSheriffRotations,
   resolveInspection,
   resolveLetPass,
   validateDeclaration,
 } from '../../../shared/game/rules.ts';
-import { advanceFiscals, advanceSheriff, dealInitialHands, drawUpToHandSize } from '../../../shared/game/engine.ts';
-import { clearAllTimersForMatch, clearTimer, scheduleTimer } from './timerRegistry.ts';
+import { advanceFiscals, advanceSheriff, dealInitialHands, drawUpToHandSize, shuffle } from '../../../shared/game/engine.ts';
+import { ganhoEmAbrir, pickBotBag, pickBotDeclaration, valorDaOferta } from './bots.ts';
+import { clearAllTimersForMatch, clearTimer, hasTimer, scheduleTimer } from './timerRegistry.ts';
+import { notifyRoomChanged } from '../websockets/gameSocket.ts';
 
 const TRANSACTION_TIME_LIMIT_MS = 2 * 60 * 1000;
 const VOTE_KICK_TIME_LIMIT_MS = 3 * 60 * 1000;
 const ROUND_END_TIME_LIMIT_MS = 90 * 1000;
 const MAX_CHAT_LENGTH = 500;
+const STARTING_COINS = 50;
 
 interface BribeSettlement {
   gold?: number;
@@ -29,12 +33,40 @@ interface BribeSettlement {
 }
 
 function buildShuffledDeck(playerCount: number, royalGoodsEnabled: boolean): Good[] {
-  const deck = buildOfficialDeck(playerCount, royalGoodsEnabled);
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffle(buildOfficialDeck(playerCount, royalGoodsEnabled));
+}
+
+// Conta as repetidas: pedir 5 maçãs exige ter 5 maçãs.
+function hasAllCards(hand: Good[], goodIds: string[]): boolean {
+  const remaining = hand.map((good) => good.id);
+  return goodIds.every((id) => {
+    const index = remaining.indexOf(id);
+    if (index === -1) return false;
+    remaining.splice(index, 1);
+    return true;
+  });
+}
+
+// O suborno chega do navegador e só é usado quando o Xerife aceita: tudo é conferido na chegada.
+// Prometer da bolsa o que não está nela é blefe permitido; oferecer da barraca o que não se tem, não.
+function isValidBribe(player: Player, bribe?: Bribe): boolean {
+  if (bribe === undefined) return true;
+  if (typeof bribe !== 'object' || bribe === null || Array.isArray(bribe)) return false;
+  const { gold = 0, goodIds = [], bagPromiseGoodIds = [], promise = '' } = bribe;
+  return (
+    Number.isInteger(gold) && gold >= 0 && gold <= player.coins &&
+    Array.isArray(goodIds) && hasAllCards(player.stall, goodIds) &&
+    Array.isArray(bagPromiseGoodIds) && bagPromiseGoodIds.every((id) => findGoodById(id)) &&
+    typeof promise === 'string'
+  );
+}
+
+const INVALID_BRIBE_ERROR = 'Esse suborno não vale. Ofereça só moedas e cartas da barraca que você tenha.';
+
+// Depois que a bolsa é avaliada, ela sai da mão do Xerife e a contraproposta perde o sentido.
+function releaseBag(match: Match, target: Player): void {
+  target.demand = undefined;
+  if (match.bagInHand?.targetPlayerId === target.id) match.bagInHand = undefined;
 }
 
 function getMatchAndPlayer(roomId: string, playerId: string) {
@@ -99,6 +131,7 @@ function handlePhaseTimeout(roomId: string, expectedPhase: GamePhase, expectedRo
   const match = room.currentMatch;
   if (match.phase !== expectedPhase || match.round !== expectedRound) return;
   autoResolveExpiredPhase(room, match);
+  notifyRoomChanged(roomId);
 }
 
 function autoResolveExpiredPhase(room: Room, match: Room['currentMatch']): void {
@@ -171,6 +204,9 @@ export function startMatch(roomId: string): { success: boolean; error?: string; 
     p.bribe = undefined;
     p.isReady = false;
     p.isBot = false;
+    p.coins = STARTING_COINS;
+    p.demand = undefined;
+    p.seeingScore = undefined;
   });
 
   room.started = true;
@@ -214,10 +250,13 @@ export function submitTransaction(
   if (player.role === 'sheriff') {
     return { success: false, error: 'The Sheriff does not take part in the Transação phase' };
   }
+  if (player.isReady) {
+    return { success: false, error: 'Você já trocou as cartas nesta rodada.' };
+  }
   if (discardGoodIds.length > 5) {
     return { success: false, error: 'You can discard at most 5 cards' };
   }
-  if (!discardGoodIds.every((id) => player.hand.some((good) => good.id === id))) {
+  if (!hasAllCards(player.hand, discardGoodIds)) {
     return { success: false, error: 'Discarded goods are not in hand' };
   }
 
@@ -257,10 +296,13 @@ export function submitBag(
   if (player.role === 'sheriff') {
     return { success: false, error: 'The Sheriff does not take part in the Carregamento phase' };
   }
+  if (player.isReady) {
+    return { success: false, error: 'Sua bolsa já está fechada.' };
+  }
   if (goodIds.length < 1 || goodIds.length > 5) {
     return { success: false, error: 'A bag must contain between 1 and 5 goods' };
   }
-  if (!goodIds.every((id) => player.hand.some((good) => good.id === id))) {
+  if (!hasAllCards(player.hand, goodIds)) {
     return { success: false, error: 'Selected goods are not in hand' };
   }
 
@@ -298,11 +340,18 @@ export function submitMerchantDeclaration(
   if (player.role === 'sheriff') {
     return { success: false, error: 'The Sheriff does not declare' };
   }
+  if (player.isReady) {
+    return { success: false, error: 'Você já declarou nesta rodada.' };
+  }
   if (!validateDeclaration(declaration)) {
     return { success: false, error: 'Declaration must state 1 legal good type and a quantity from 1 to 5' };
   }
   if (declaration.quantity !== player.bag.length) {
     return { success: false, error: 'Declared quantity must match the exact number of goods in the bag' };
+  }
+
+  if (!isValidBribe(player, bribe)) {
+    return { success: false, error: INVALID_BRIBE_ERROR };
   }
 
   player.declaration = declaration;
@@ -345,9 +394,59 @@ export function offerBribe(
     return { success: false, error: 'The Sheriff cannot offer a bribe' };
   }
 
+  if (!isValidBribe(player, bribe)) {
+    return { success: false, error: INVALID_BRIBE_ERROR };
+  }
+
   player.bribe = bribe;
+  reconsiderBribe(room, player);
   match.actions.push({ playerId, type: 'bribe', payload: { bribe }, round: match.round, timestamp: Date.now() });
   return { success: true, room };
+}
+
+function findPendingTarget(roomId: string, sheriffId: string, targetPlayerId: string) {
+  const result = getMatchAndPlayer(roomId, sheriffId);
+  if ('error' in result) return { error: result.error } as const;
+  const { room, match } = result;
+  if (match.phase !== 'inspection') return { error: 'A Fiscalização não está aberta.' } as const;
+  if (!match.sheriffIds.includes(sheriffId)) return { error: 'Só o Xerife mexe nas bolsas.' } as const;
+  const target = room.players.find((item) => item.id === targetPlayerId);
+  if (!target || target.role !== 'merchant' || !target.declaration || target.isReady) {
+    return { error: 'Essa bolsa não está esperando avaliação.' } as const;
+  }
+  return { room, match, target } as const;
+}
+
+// O Xerife pega uma bolsa e abre ou fecha botões à vista da mesa. Não decide nada.
+export function handleBag(
+  roomId: string,
+  sheriffId: string,
+  targetPlayerId: string,
+  openStuds: number,
+): { success: boolean; error?: string; room?: Room } {
+  const found = findPendingTarget(roomId, sheriffId, targetPlayerId);
+  if ('error' in found) return { success: false, error: found.error };
+  if (openStuds !== 0 && openStuds !== 1 && openStuds !== 2) {
+    return { success: false, error: 'O terceiro botão só abre com a decisão de inspecionar.' };
+  }
+  found.match.bagInHand = { targetPlayerId, openStuds };
+  return { success: true, room: found.room };
+}
+
+// Contraproposta: o Xerife diz quanto quer. Quem paga continua sendo o mercador, pelo suborno normal.
+export function demandBribe(
+  roomId: string,
+  sheriffId: string,
+  targetPlayerId: string,
+  gold: number,
+): { success: boolean; error?: string; room?: Room } {
+  const found = findPendingTarget(roomId, sheriffId, targetPlayerId);
+  if ('error' in found) return { success: false, error: found.error };
+  if (!Number.isInteger(gold) || gold < 1 || gold > found.target.coins) {
+    return { success: false, error: 'Peça um valor que o mercador consiga pagar.' };
+  }
+  found.target.demand = gold;
+  return { success: true, room: found.room };
 }
 
 function drawPayment(payer: Player, amount: number): { gold: number; goods: Good[] } {
@@ -516,6 +615,7 @@ function resolveSoloDecision(match: Match, fiscal: Player, target: Player, decis
       merchantPaysToSheriff,
       bribeAccepted,
       bribeSettlement,
+      inspectorIds: [fiscal.id],
     },
     round: match.round,
     timestamp: Date.now(),
@@ -523,6 +623,7 @@ function resolveSoloDecision(match: Match, fiscal: Player, target: Player, decis
 
   target.bag = [];
   target.isReady = true;
+  releaseBag(match, target);
 }
 
 // Regra de 6 participantes, cenário 1: os 2 Fiscais concordam em deixar o comerciante passar.
@@ -546,6 +647,7 @@ function resolveJointLetPass(match: Match, target: Player, acceptBribe: boolean)
       merchantPaysToSheriff: 0,
       bribeAccepted,
       bribeSettlement,
+      inspectorIds: [...match.sheriffIds],
     },
     round: match.round,
     timestamp: Date.now(),
@@ -553,6 +655,7 @@ function resolveJointLetPass(match: Match, target: Player, acceptBribe: boolean)
 
   target.bag = [];
   target.isReady = true;
+  releaseBag(match, target);
 }
 
 // Regra de 6 participantes, cenário 2: os 2 Fiscais concordam em inspecionar. Se o comerciante foi
@@ -587,6 +690,7 @@ function resolveJointInspect(match: Match, fiscalA: Player, fiscalB: Player, tar
       merchantPaysToSheriff: outcome.merchantPaysToSheriff,
       bribeAccepted: false,
       bribeSettlement: undefined,
+      inspectorIds: [fiscalA.id, fiscalB.id],
     },
     round: match.round,
     timestamp: Date.now(),
@@ -594,6 +698,7 @@ function resolveJointInspect(match: Match, fiscalA: Player, fiscalB: Player, tar
 
   target.bag = [];
   target.isReady = true;
+  releaseBag(match, target);
 }
 
 // Ao final da fase de Fiscalização na variante de 6 participantes, os 2 Fiscais dividem a Ficha de
@@ -764,6 +869,7 @@ export function endRound(roomId: string): { success: boolean; error?: string; ro
   room.players.forEach((player) => {
     player.declaration = undefined;
     player.bribe = undefined;
+    player.demand = undefined;
     player.isReady = false;
     drawUpToHandSize(player, match.deck, match.discard, match.handSize);
   });
@@ -971,23 +1077,6 @@ function resolveVoteKickIfNeeded(room: Room): void {
   }
 }
 
-function pickBotDeclaration(bot: Player): Declaration {
-  const counts: Record<string, number> = {};
-  bot.bag.forEach((good) => {
-    if (good.type === 'legal') {
-      counts[good.id] = (counts[good.id] ?? 0) + 1;
-    }
-  });
-  const mostCommonLegal = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  const declaredGoodId = mostCommonLegal ? mostCommonLegal[0] : legalGoods[0].id;
-  return { quantity: bot.bag.length, declaredGoodId };
-}
-
-function pickBotBag(bot: Player): string[] {
-  const size = Math.min(bot.hand.length, 1 + Math.floor(Math.random() * Math.min(5, bot.hand.length)));
-  return bot.hand.slice(0, Math.max(1, size)).map((good) => good.id);
-}
-
 export function autoResolveBots(roomId: string): void {
   for (let iterations = 0; iterations < 100; iterations += 1) {
     const room = getRoomById(roomId);
@@ -1008,35 +1097,124 @@ export function autoResolveBots(roomId: string): void {
       continue;
     }
 
-    if (match.phase === 'inspection') {
-      if (match.isSixPlayerVariant) {
-        const target = activeMerchants(room).find((merchant) => !merchant.isReady && merchant.declaration);
-        if (!target) return;
-        const stances = match.pendingFiscalDecisions?.[target.id] ?? {};
-        const bot = match.sheriffIds
-          .map((id) => room.players.find((p) => p.id === id))
-          .find((fiscal): fiscal is Player => Boolean(fiscal?.isBot) && !stances[fiscal!.id]);
-        if (!bot) return;
-        fiscalDecision(roomId, bot.id, target.id, Math.random() < 0.5 ? 'inspect' : 'letPass', false);
-        continue;
-      }
-
-      const sheriff = room.players.find((p) => p.id === match.sheriffIds[0]);
-      if (!sheriff?.isBot) return;
-      const target = activeMerchants(room).find((merchant) => !merchant.isReady && merchant.declaration);
-      if (!target) return;
-      sheriffDecision(roomId, sheriff.id, target.id, Math.random() < 0.5 ? 'inspect' : 'letPass', false);
-      continue;
-    }
-
+    if (match.phase === 'inspection') callBotSheriff(room);
     return;
   }
+}
+
+// Espera antes de cada passo do bot Xerife. Dá tempo de o mercador ver o pedido e responder.
+const BOT_STEP_MS = [2500, 6000, 4000, 4000];
+
+// Que bolsa espera por um bot, e quais bots decidem sobre ela. Com um Fiscal de carne e osso na dupla,
+// é a pessoa quem escolhe a bolsa; o bot só opina sobre a que está na mão dela.
+function pendingForBots(room: Room): { bots: Player[]; target: Player } | undefined {
+  const match = room.currentMatch!;
+  const pending = activeMerchants(room).filter((merchant) => !merchant.isReady && merchant.declaration);
+  const inHand = pending.find((merchant) => merchant.id === match.bagInHand?.targetPlayerId);
+  const officers = room.players.filter((player) => match.sheriffIds.includes(player.id));
+  const bots = officers.filter((player) => player.isBot);
+  if (bots.length === 0) return undefined;
+  if (bots.length === officers.length) {
+    const target = inHand ?? pending[0];
+    return target && { bots, target };
+  }
+  const stancesOn = (merchant: Player) => match.pendingFiscalDecisions?.[merchant.id] ?? {};
+  const target = [inHand, ...pending].find(
+    (merchant) => merchant && !stancesOn(merchant)[bots[0].id] && (merchant === inHand || Object.keys(stancesOn(merchant)).length > 0),
+  );
+  return target && { bots, target };
+}
+
+function callBotSheriff(room: Room): void {
+  const match = room.currentMatch!;
+  if (hasTimer(`${match.id}:bot`)) return;
+  const pending = pendingForBots(room);
+  if (!pending) return;
+  const { bots, target } = pending;
+  if (match.bagInHand?.targetPlayerId !== target.id) handleBag(room.id, bots[0].id, target.id, 0);
+  // Um palpite por bolsa: duas situações iguais nem sempre terminam igual, e o preço não muda no meio.
+  scheduleBotStep(room.id, match.id, target.id, 0, Math.random() * 4 - 2);
+}
+
+function scheduleBotStep(roomId: string, matchId: string, targetId: string, step: number, hunch: number): void {
+  scheduleTimer(`${matchId}:bot`, BOT_STEP_MS[step], () => {
+    takeBotStep(roomId, matchId, targetId, step, hunch);
+    notifyRoomChanged(roomId);
+  });
+}
+
+// Pede um preço, abre dois botões à vista da mesa e só então decide. Aceita o suborno no instante em que
+// a oferta vale mais do que ele espera ganhar abrindo.
+function takeBotStep(roomId: string, matchId: string, targetId: string, step: number, hunch: number): void {
+  const room = getRoomById(roomId);
+  const match = room?.currentMatch;
+  if (!room || !match || match.id !== matchId || match.finished || match.phase !== 'inspection') return;
+  const pending = pendingForBots(room);
+  if (pending?.target.id !== targetId) return autoResolveBots(roomId);
+
+  const { bots, target } = pending;
+  const alone = bots.length === match.sheriffIds.length;
+  const gain = ganhoEmAbrir(target, match.actions) + hunch;
+  // Palavra dada: quem paga o que o bot pediu passa, mesmo que a oferta o deixe mais desconfiado.
+  const price = (alone ? target.demand : undefined) ?? Math.max(gain, 0) + 1;
+  const offer = valorDaOferta(target, match.actions);
+  const decide = (decision: 'inspect' | 'letPass', acceptBribe: boolean) => {
+    bots.forEach((bot) =>
+      match.isSixPlayerVariant
+        ? fiscalDecision(roomId, bot.id, targetId, decision, acceptBribe)
+        : sheriffDecision(roomId, bot.id, targetId, decision, acceptBribe),
+    );
+    autoResolveBots(roomId);
+  };
+
+  if (offer >= price) return decide('letPass', true);
+  if (gain <= 0 || step === BOT_STEP_MS.length - 1) return decide(gain > 0 ? 'inspect' : 'letPass', false);
+  if (step === 0 && alone && target.coins > 0) demandBribe(roomId, bots[0].id, targetId, Math.min(target.coins, Math.ceil(price)));
+  if (step > 0 && alone) handleBag(roomId, bots[0].id, targetId, step);
+  scheduleBotStep(roomId, matchId, targetId, step + 1, hunch);
+}
+
+// Oferta nova faz o bot da dupla de Fiscais pensar de novo, se a pessoa ainda não decidiu.
+function reconsiderBribe(room: Room, target: Player): void {
+  const stances = room.currentMatch?.pendingFiscalDecisions?.[target.id];
+  if (!stances) return;
+  room.players.filter((player) => player.isBot).forEach((bot) => delete stances[bot.id]);
+}
+
+// Mesma mesa, outra partida: volta para a sala com quem estava jogando. Quem foi expulso ou saiu perde o
+// lugar, e os outros continuam vendo o placar até resolverem voltar.
+export function reopenTable(roomId: string, playerId: string): { success: boolean; error?: string } {
+  const room = getRoomById(roomId);
+  if (!room) return { success: false, error: 'Room not found' };
+  if (room.started && !room.currentMatch?.finished) return { success: false, error: 'A partida ainda não terminou.' };
+
+  if (room.started) {
+    clearAllTimersForMatch(room.currentMatch!.id);
+    room.started = false;
+    room.currentMatch = undefined;
+    room.players = room.players.filter((player) => !player.isBot && !player.leftTable);
+    room.players.forEach((player) => {
+      player.seeingScore = true;
+      player.role = 'merchant';
+      player.hand = [];
+      player.bag = [];
+      player.stall = [];
+    });
+    if (!room.players.some((player) => player.id === room.hostId)) room.hostId = playerId;
+  }
+  const player = room.players.find((item) => item.id === playerId);
+  if (player) player.seeingScore = undefined;
+  return { success: true };
 }
 
 export function getFinalResults(roomId: string) {
   const room = getRoomById(roomId);
   if (!room || !room.currentMatch) {
     return { success: false, error: 'Room or match not found' } as const;
+  }
+  // Antes do fim, o valor da barraca entregaria o contrabando dos outros.
+  if (!room.currentMatch.finished) {
+    return { success: false, error: 'A partida ainda não terminou.' } as const;
   }
   const scores = calculateFinalScores(room.players);
   const winners = determineWinner(scores);

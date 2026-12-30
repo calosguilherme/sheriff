@@ -2,7 +2,8 @@ import express from 'express';
 import http from 'http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setupGameSocket } from './websockets/gameSocket.ts';
+import { exigirJogador } from './controllers/acesso.ts';
+import { notifyRoomChanged, setupGameSocket } from './websockets/gameSocket.ts';
 import {
   createRoom,
   listRooms,
@@ -19,6 +20,8 @@ import {
   submitBagHandler,
   submitDeclaration,
   submitBribe,
+  handleBagHandler,
+  demandBribeHandler,
   submitSheriffDecision,
   submitFiscalDecision,
   endRoundHandler,
@@ -26,31 +29,47 @@ import {
   castVoteKickHandler,
   submitChatMessageHandler,
   getResults,
+  rematchHandler,
 } from './controllers/gameController.ts';
 
 const app = express();
 app.use(express.json());
 
+// Toda ação aceita avisa a mesa na hora. A consulta periódica do navegador continua como reserva.
+app.use('/api/rooms/:roomId', (req, res, next) => {
+  const pathRoomId = req.params.roomId;
+  if (req.method === 'POST') {
+    res.on('finish', () => {
+      const roomId = pathRoomId === 'join' ? req.body?.roomId : pathRoomId;
+      if (res.statusCode < 300 && roomId) notifyRoomChanged(roomId);
+    });
+  }
+  next();
+});
+
 app.post('/api/rooms', createRoom);
 app.get('/api/rooms', listRooms);
 app.get('/api/rooms/:roomId', getRoomDetails);
 app.post('/api/rooms/join', joinRoom);
-app.post('/api/rooms/:roomId/leave', leaveRoom);
-app.post('/api/rooms/:roomId/kick', kickFromLobby);
-app.post('/api/rooms/:roomId/settings', updateRoomSettings);
+app.post('/api/rooms/:roomId/leave', exigirJogador, leaveRoom);
+app.post('/api/rooms/:roomId/kick', exigirJogador, kickFromLobby);
+app.post('/api/rooms/:roomId/settings', exigirJogador, updateRoomSettings);
 app.get('/api/rooms/:roomId/validate-start', validateStart);
-app.post('/api/rooms/:roomId/start', startMatch);
-app.post('/api/rooms/:roomId/transaction', submitTransactionHandler);
-app.post('/api/rooms/:roomId/bag', submitBagHandler);
-app.post('/api/rooms/:roomId/declaration', submitDeclaration);
-app.post('/api/rooms/:roomId/bribe', submitBribe);
-app.post('/api/rooms/:roomId/inspection', submitSheriffDecision);
-app.post('/api/rooms/:roomId/fiscal-decision', submitFiscalDecision);
-app.post('/api/rooms/:roomId/end-round', endRoundHandler);
-app.post('/api/rooms/:roomId/vote-kick/start', startVoteKickHandler);
-app.post('/api/rooms/:roomId/vote-kick/cast', castVoteKickHandler);
-app.post('/api/rooms/:roomId/chat', submitChatMessageHandler);
-app.get('/api/rooms/:roomId/results', getResults);
+app.post('/api/rooms/:roomId/start', exigirJogador, startMatch);
+app.post('/api/rooms/:roomId/transaction', exigirJogador, submitTransactionHandler);
+app.post('/api/rooms/:roomId/bag', exigirJogador, submitBagHandler);
+app.post('/api/rooms/:roomId/declaration', exigirJogador, submitDeclaration);
+app.post('/api/rooms/:roomId/bribe', exigirJogador, submitBribe);
+app.post('/api/rooms/:roomId/bag-in-hand', exigirJogador, handleBagHandler);
+app.post('/api/rooms/:roomId/demand', exigirJogador, demandBribeHandler);
+app.post('/api/rooms/:roomId/inspection', exigirJogador, submitSheriffDecision);
+app.post('/api/rooms/:roomId/fiscal-decision', exigirJogador, submitFiscalDecision);
+app.post('/api/rooms/:roomId/end-round', exigirJogador, endRoundHandler);
+app.post('/api/rooms/:roomId/vote-kick/start', exigirJogador, startVoteKickHandler);
+app.post('/api/rooms/:roomId/vote-kick/cast', exigirJogador, castVoteKickHandler);
+app.post('/api/rooms/:roomId/chat', exigirJogador, submitChatMessageHandler);
+app.post('/api/rooms/:roomId/rematch', exigirJogador, rematchHandler);
+app.get('/api/rooms/:roomId/results', exigirJogador, getResults);
 
 // Serve o build estático do frontend (frontend/dist) a partir do próprio backend, para os dois
 // rodarem como um único serviço/URL em produção (sem precisar de CORS nem de um host separado).

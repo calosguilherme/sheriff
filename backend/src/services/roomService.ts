@@ -29,6 +29,9 @@ export function joinRoom(roomId: string, player: Player, code?: string): { succe
   if (room.visibility === 'private' && room.code !== code) {
     return { success: false, error: 'Invalid room code' };
   }
+  if (room.players.some((item) => item.id === player.id)) {
+    return { success: false, error: 'Esse lugar já é de outra pessoa.' };
+  }
   const joined = addPlayerToRoom(roomId, player, code);
   if (!joined) {
     return { success: false, error: 'Unable to join room' };
@@ -57,12 +60,18 @@ export function leaveRoom(roomId: string, playerId: string): { success: boolean;
   if (!room) {
     return { success: false, error: 'Room not found' };
   }
-  if (room.started) {
+  if (room.started && !room.currentMatch?.finished) {
     return { success: false, error: 'Cannot leave after the match has started' };
   }
   const player = room.players.find((item) => item.id === playerId);
   if (!player) {
     return { success: false, error: 'Player not found in room' };
+  }
+  if (room.started) {
+    // O placar ainda precisa dos pontos de quem saiu: o lugar só fica vago quando a mesa for reaberta.
+    player.leftTable = true;
+    if (room.players.every((item) => item.isBot || item.leftTable)) deleteRoomAndCleanup(roomId);
+    return { success: true };
   }
 
   removePlayerFromRoom(roomId, playerId);
@@ -121,6 +130,13 @@ export function updateRoomSettings(
     return { success: false, error: 'Only the host can change room settings' };
   }
 
+  // Cada combinado precisa existir e ser do tipo certo: eles aparecem na tela de todos.
+  const known = Object.entries(settings).every(
+    ([key, value]) => Object.hasOwn(room.settings, key) && typeof value === typeof room.settings[key as keyof RoomSettings],
+  );
+  if (!known) {
+    return { success: false, error: 'Esses combinados não valem.' };
+  }
   if (settings.royalGoodsEnabled && room.players.length < 4) {
     return { success: false, error: 'Royal Goods require at least 4 players' };
   }

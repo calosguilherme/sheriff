@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import RoomStatus from '../components/RoomStatus';
 import RoomSettingsPanel from '../components/RoomSettingsPanel';
+import MesaDeEntrada from '../components/mesa/MesaDeEntrada';
 import type { RoomSettings } from '../../../shared/game/types.js';
+import { chamar, enviar, traduzirErro } from '../utils/api';
 
 interface Props {
   roomId: string;
@@ -14,7 +16,7 @@ interface RoomShape {
   id: string;
   visibility: string;
   code?: string;
-  players: { id: string; name: string }[];
+  players: { id: string; name: string; seeingScore?: boolean }[];
   hostId: string;
   started: boolean;
   settings: RoomSettings;
@@ -22,38 +24,36 @@ interface RoomShape {
 
 function RoomLobbyPage({ roomId, playerId, onMatchStarted, onLeftRoom }: Props) {
   const [room, setRoom] = useState<RoomShape | null>(null);
-  const [error, setError] = useState('');
-  const [startError, setStartError] = useState('');
-  const [removedMessage, setRemovedMessage] = useState('');
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [settingsError, setSettingsError] = useState('');
+  const [erroDaSala, setErroDaSala] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  // Muda depois de cada ação minha, para buscar a sala na hora em vez de esperar os 2 s.
+  const [acoesMinhas, setAcoesMinhas] = useState(0);
+  const [removido, setRemovido] = useState(false);
+  const [convite, setConvite] = useState<'pronto' | 'copiado' | 'manual'>('pronto');
 
   useEffect(() => {
-    if (removedMessage) return;
+    if (removido) return;
     let cancelled = false;
 
     const loadRoom = async () => {
       try {
-        const response = await fetch(`/api/rooms/${roomId}?playerId=${playerId}`);
+        const response = await chamar(`/${roomId}`);
+        if (cancelled) return;
         if (!response.ok) {
-          if (!cancelled) setError('Sala não encontrada.');
+          setErroDaSala('Essa mesa não existe mais.');
           return;
         }
         const data: RoomShape = await response.json();
         if (cancelled) return;
-
         if (!data.players.some((player) => player.id === playerId)) {
-          setRemovedMessage('Você foi removido desta sala pelo anfitrião.');
+          setRemovido(true);
           return;
         }
-
-        setError('');
+        setErroDaSala('');
         setRoom(data);
-        if (data.started) {
-          onMatchStarted();
-        }
+        if (data.started) onMatchStarted();
       } catch {
-        if (!cancelled) setError('Não foi possível carregar a sala.');
+        if (!cancelled) setErroDaSala('Sem resposta do servidor. Tentando de novo.');
       }
     };
 
@@ -63,124 +63,111 @@ function RoomLobbyPage({ roomId, playerId, onMatchStarted, onLeftRoom }: Props) 
       cancelled = true;
       clearInterval(interval);
     };
-  }, [roomId, playerId, onMatchStarted, removedMessage]);
+  }, [roomId, playerId, onMatchStarted, removido, acoesMinhas]);
+
+  const agir = async (caminho: string, corpo: Record<string, unknown>) => {
+    setErro(await enviar(`/${roomId}/${caminho}`, corpo));
+    setAcoesMinhas((quantas) => quantas + 1);
+  };
 
   const startMatch = async () => {
-    setStartError('');
-    const validation = await fetch(`/api/rooms/${roomId}/validate-start`);
+    const validation = await chamar(`/${roomId}/validate-start`);
     if (!validation.ok) {
-      const body = await validation.json();
-      setStartError(body.error ?? 'Não é possível iniciar a partida ainda.');
+      setErro(traduzirErro((await validation.json()).error));
       return;
     }
-
-    const response = await fetch(`/api/rooms/${roomId}/start`, { method: 'POST' });
-    if (!response.ok) {
-      const body = await response.json();
-      setStartError(body.error ?? 'Falha ao iniciar a partida.');
-      return;
-    }
-
-    onMatchStarted();
+    const falha = await enviar(`/${roomId}/start`, {});
+    setErro(falha);
+    if (!falha) onMatchStarted();
   };
 
   const leaveRoom = async () => {
-    await fetch(`/api/rooms/${roomId}/leave`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ playerId }),
-    });
+    await enviar(`/${roomId}/leave`, {});
     onLeftRoom();
   };
 
-  const removePlayer = async (targetPlayerId: string) => {
-    setStartError('');
-    const response = await fetch(`/api/rooms/${roomId}/kick`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hostId: playerId, targetPlayerId }),
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      setStartError(body.error ?? 'Falha ao remover jogador.');
-    }
-  };
-
-  const saveSettings = async (settings: RoomSettings) => {
-    setSettingsError('');
-    const response = await fetch(`/api/rooms/${roomId}/settings`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hostId: playerId, settings }),
-    });
-    if (!response.ok) {
-      const body = await response.json();
-      setSettingsError(body.error ?? 'Falha ao salvar configurações.');
-    }
-  };
-
+  const link = `${window.location.origin}${window.location.pathname}?room=${roomId}`;
+  // Fora de https o navegador não deixa copiar sozinho; nesse caso o link aparece para copiar à mão.
   const copyInviteLink = async () => {
-    const link = `${window.location.origin}${window.location.pathname}?room=${roomId}`;
-    await navigator.clipboard.writeText(link);
-    setLinkCopied(true);
-    setTimeout(() => setLinkCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(link);
+      setConvite('copiado');
+      window.setTimeout(() => setConvite('pronto'), 2000);
+    } catch {
+      setConvite('manual');
+    }
   };
 
-  if (removedMessage) {
+  if (removido) {
     return (
-      <section className="panel-ornate">
-        <p>{removedMessage}</p>
-        <button type="button" onClick={onLeftRoom}>
-          Voltar à página inicial
+      <MesaDeEntrada>
+        <p className="inicio__frase">O dono da mesa tirou você deste jogo.</p>
+        <button type="button" className="botao-mesa botao-mesa--abrir" onClick={onLeftRoom}>
+          Voltar ao início
         </button>
-      </section>
+      </MesaDeEntrada>
     );
   }
 
-  const isHost = room?.hostId === playerId;
+  if (!room) {
+    return (
+      <MesaDeEntrada>
+        <p className="inicio__frase">{erroDaSala || 'Puxando a cadeira...'}</p>
+        {erroDaSala && (
+          <button type="button" className="botao-mesa" onClick={onLeftRoom}>
+            Voltar ao início
+          </button>
+        )}
+      </MesaDeEntrada>
+    );
+  }
+
+  const isHost = room.hostId === playerId;
+  const host = room.players.find((player) => player.id === room.hostId);
 
   return (
-    <section className="panel-ornate">
-      <h1>Lobby da Sala</h1>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-      {room ? (
-        <>
-          <RoomStatus
-            players={room.players}
-            visibility={room.visibility}
-            code={room.code}
-            hostId={room.hostId}
-            isHost={isHost}
-            onRemovePlayer={removePlayer}
-          />
-          {room.settings && (
-            <RoomSettingsPanel
-              settings={room.settings}
-              playerCount={room.players.length}
-              isHost={isHost}
-              onSave={saveSettings}
-            />
-          )}
-          {settingsError && <p style={{ color: 'red' }}>{settingsError}</p>}
-          <button type="button" onClick={copyInviteLink}>
-            {linkCopied ? 'Link copiado!' : 'Copiar link de convite'}
+    <div className="sala">
+      <h1>Mesa de {host?.name}</h1>
+      <div className="sala__colunas">
+        <RoomStatus
+          players={room.players}
+          viewerPlayerId={playerId}
+          hostId={room.hostId}
+          onRemovePlayer={(targetPlayerId) => agir('kick', { targetPlayerId })}
+        >
+          <button type="button" className="botao-mesa botao-mesa--forte" onClick={copyInviteLink}>
+            {convite === 'copiado' ? 'Link copiado!' : 'Copiar convite'}
           </button>
-          <button type="button" onClick={leaveRoom}>
-            Sair da sala
-          </button>
-          {isHost && !room.started && (
-            <div>
-              <button type="button" onClick={startMatch}>
-                Iniciar partida
-              </button>
-              {startError && <p style={{ color: 'red' }}>{startError}</p>}
-            </div>
+          {convite === 'manual' && <input readOnly value={link} aria-label="Link do convite" onFocus={(event) => event.target.select()} />}
+          {room.visibility === 'private' && room.code ? (
+            <span>
+              Código: <strong>{room.code}</strong>
+            </span>
+          ) : (
+            <span>Mesa aberta, sem código</span>
           )}
-        </>
-      ) : (
-        <p>Carregando dados da sala...</p>
-      )}
-    </section>
+        </RoomStatus>
+        <RoomSettingsPanel
+          settings={room.settings}
+          playerCount={room.players.length}
+          isHost={isHost}
+          onSave={(settings) => agir('settings', { settings })}
+        />
+      </div>
+      {(erro || erroDaSala) && <p className="erro-mesa" role="alert">{erro || erroDaSala}</p>}
+      <div className="sala__acoes">
+        {isHost ? (
+          <button type="button" className="botao-mesa botao-mesa--abrir" onClick={startMatch}>
+            Iniciar partida
+          </button>
+        ) : (
+          <p>Esperando {host?.name} começar.</p>
+        )}
+        <button type="button" className="botao-mesa botao-mesa--texto" onClick={leaveRoom}>
+          Sair da mesa
+        </button>
+      </div>
+    </div>
   );
 }
 

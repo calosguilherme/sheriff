@@ -8,7 +8,7 @@ interface Props {
 function RoundEndPanel({ phaseDeadline, onAdvanceRound }: Props) {
   return (
     <section className="panel-ornate round-end-panel">
-      <h2>Rodada Concluída!</h2>
+      <h2>Rodada concluída</h2>
       <p>Todas as bolsas foram avaliadas. As mercadorias que passaram já estão nas barracas.</p>
       <button type="button" className="round-end-panel__button" onClick={onAdvanceRound}>
         Avançar Rodada

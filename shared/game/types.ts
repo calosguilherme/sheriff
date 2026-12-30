@@ -10,10 +10,16 @@ export interface Player {
   stall: Good[];
   declaration?: Declaration;
   bribe?: Bribe;
+  // Contraproposta do Xerife em ouro. Só o próprio jogador e o(s) Xerife/Fiscal(is) recebem.
+  demand?: number;
   sheriffCount: number;
   isReady: boolean;
   isBot: boolean;
   color?: string;
+  // Saiu para o início depois do fim: perde o lugar se a mesa jogar de novo.
+  leftTable?: boolean;
+  // Os outros já voltaram para a sala e esta pessoa continua vendo o placar.
+  seeingScore?: boolean;
 }
 
 export interface Good {
@@ -58,9 +64,21 @@ export interface Room {
   settings: RoomSettings;
 }
 
+// Sala vista por quem não está sentado nela.
+export type RoomSummary = Pick<Room, 'id' | 'visibility' | 'hostId' | 'started' | 'settings'> & {
+  players: Pick<Player, 'id' | 'name'>[];
+};
+
 export interface FiscalStance {
   decision: 'inspect' | 'letPass';
   acceptBribe: boolean;
+}
+
+// Bolsa que o Xerife está segurando agora. Os 3 botões são teatro à vista de todos: abrir 1 ou 2
+// não resolve nada; o terceiro é a decisão oficial de inspecionar.
+export interface BagInHand {
+  targetPlayerId: string;
+  openStuds: 0 | 1 | 2;
 }
 
 export interface Match {
@@ -81,6 +99,7 @@ export interface Match {
   isSixPlayerVariant: boolean;
   fiscalPairings?: string[][];
   fiscalRoundIndex?: number;
+  bagInHand?: BagInHand;
   spoils?: { gold: number; goods: Good[] };
   pendingFiscalDecisions?: Record<string, Record<string, FiscalStance>>;
 }
@@ -119,6 +138,7 @@ export interface InspectionActionPayload {
   sheriffPaysToMerchant: number;
   merchantPaysToSheriff: number;
   bribeAccepted: boolean;
+  inspectorIds: string[];
   bribeSettlement?: {
     gold?: number;
     deliveredStallGoodIds?: string[];

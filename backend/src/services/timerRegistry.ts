@@ -9,6 +9,10 @@ export function scheduleTimer(key: string, delayMs: number, callback: () => void
   timers.set(key, handle);
 }
 
+export function hasTimer(key: string): boolean {
+  return timers.has(key);
+}
+
 export function clearTimer(key: string): void {
   const existing = timers.get(key);
   if (existing) {
@@ -20,4 +24,5 @@ export function clearTimer(key: string): void {
 export function clearAllTimersForMatch(matchId: string): void {
   clearTimer(matchId);
   clearTimer(`${matchId}:voteKick`);
+  clearTimer(`${matchId}:bot`);
 }

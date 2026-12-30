@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import RoomCreatePage from './pages/RoomCreatePage';
+import { useCallback, useEffect, useState } from 'react';
+import InicioPage from './pages/InicioPage';
+import MesaDeEntrada from './components/mesa/MesaDeEntrada';
 import RoomLobbyPage from './pages/RoomLobbyPage';
 import JoinRoomPage from './pages/JoinRoomPage';
 import GameBoardPage from './pages/GameBoardPage';
-import RoomList from './components/RoomList';
-import type { Room } from '../../shared/game/types.js';
+import type { RoomSummary } from '../../shared/game/types.js';
+import { chamar, usarChave } from './utils/api';
 import { clearSession, loadSession, saveSession, type Session } from './session';
 
 type Screen = 'home' | 'join' | 'lobby' | 'match';
@@ -17,7 +18,6 @@ function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [roomId, setRoomId] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [publicRooms, setPublicRooms] = useState<Room[]>([]);
   const [joinRoomId, setJoinRoomId] = useState<string | undefined>(undefined);
   const [reconnectCandidate, setReconnectCandidate] = useState<ReconnectCandidate | null>(null);
 
@@ -34,12 +34,12 @@ function App() {
     if (!session) return;
 
     const checkSession = async () => {
-      const response = await fetch(`/api/rooms/${session.roomId}`);
+      const response = await chamar(`/${session.roomId}`);
       if (!response.ok) {
         clearSession();
         return;
       }
-      const room: Room = await response.json();
+      const room: RoomSummary = await response.json();
       const player = room.players.find((item) => item.id === session.playerId);
       if (!player) {
         clearSession();
@@ -50,31 +50,21 @@ function App() {
     checkSession();
   }, []);
 
-  useEffect(() => {
-    if (screen !== 'home') return;
-    const loadRooms = async () => {
-      const response = await fetch('/api/rooms');
-      if (response.ok) {
-        setPublicRooms(await response.json());
-      }
-    };
-    loadRooms();
-    const interval = setInterval(loadRooms, 3000);
-    return () => clearInterval(interval);
-  }, [screen]);
-
-  const enterRoom = (enteredRoomId: string, enteredPlayerId: string, targetScreen: 'lobby' | 'match') => {
+  const enterRoom = ({ roomId: enteredRoomId, playerId: enteredPlayerId, chave }: Session, targetScreen: 'lobby' | 'match') => {
+    usarChave(chave);
     setRoomId(enteredRoomId);
     setPlayerId(enteredPlayerId);
     setScreen(targetScreen);
-    saveSession({ roomId: enteredRoomId, playerId: enteredPlayerId });
+    saveSession({ roomId: enteredRoomId, playerId: enteredPlayerId, chave });
   };
 
-  const handleRoomCreated = (createdRoomId: string, hostId: string) => enterRoom(createdRoomId, hostId, 'lobby');
-  const handleJoined = (joinedRoomId: string, joinedPlayerId: string) => enterRoom(joinedRoomId, joinedPlayerId, 'lobby');
+  const handleJoined = (lugar: Session) => enterRoom(lugar, 'lobby');
+
+  const voltarParaSala = useCallback(() => setScreen('lobby'), []);
 
   const returnHome = () => {
     clearSession();
+    usarChave(undefined);
     setRoomId(null);
     setPlayerId(null);
     setScreen('home');
@@ -82,7 +72,7 @@ function App() {
 
   const acceptReconnect = () => {
     if (!reconnectCandidate) return;
-    enterRoom(reconnectCandidate.roomId, reconnectCandidate.playerId, reconnectCandidate.started ? 'match' : 'lobby');
+    enterRoom(reconnectCandidate, reconnectCandidate.started ? 'match' : 'lobby');
     setReconnectCandidate(null);
   };
 
@@ -91,61 +81,34 @@ function App() {
     setReconnectCandidate(null);
   };
 
-  const containerMaxWidth = screen === 'match' ? '1800px' : '900px';
-  const containerPadding = screen === 'match' ? '0.5rem 0.75rem' : '1rem';
+  if (reconnectCandidate) {
+    return (
+      <MesaDeEntrada>
+        <h1 className="inicio__titulo">Seu lugar está guardado</h1>
+        <p className="inicio__frase">Você saiu no meio {reconnectCandidate.started ? 'de uma partida' : 'da espera'}. Quer voltar?</p>
+        <button type="button" className="botao-mesa botao-mesa--abrir" onClick={acceptReconnect}>
+          Retornar
+        </button>
+        <button type="button" className="botao-mesa botao-mesa--texto" onClick={declineReconnect}>
+          Deixar para lá
+        </button>
+      </MesaDeEntrada>
+    );
+  }
 
-  return (
-    <main style={{ maxWidth: containerMaxWidth, margin: '0 auto', padding: containerPadding }}>
-      <h1 style={{ textAlign: 'center' }}>Sheriff of Nottingham Online</h1>
+  if (screen === 'join') {
+    return <JoinRoomPage initialRoomId={joinRoomId} onJoined={handleJoined} onCancel={() => setScreen('home')} />;
+  }
 
-      {reconnectCandidate && (
-        <section className="panel-ornate">
-          <h2>Retomar sessão?</h2>
-          <p>Você estava em uma sala ou partida em andamento. Deseja retornar?</p>
-          <button type="button" onClick={acceptReconnect}>
-            Retornar
-          </button>
-          <button type="button" onClick={declineReconnect}>
-            Descartar
-          </button>
-        </section>
-      )}
+  if (screen === 'lobby' && roomId && playerId) {
+    return <RoomLobbyPage roomId={roomId} playerId={playerId} onMatchStarted={() => setScreen('match')} onLeftRoom={returnHome} />;
+  }
 
-      {!reconnectCandidate && screen === 'home' && (
-        <>
-          <RoomCreatePage onRoomCreated={handleRoomCreated} />
-          <button type="button" onClick={() => { setJoinRoomId(undefined); setScreen('join'); }}>
-            Entrar em uma sala existente
-          </button>
-          <RoomList
-            rooms={publicRooms}
-            onJoinRoom={(id) => { setJoinRoomId(id); setScreen('join'); }}
-          />
-        </>
-      )}
+  if (screen === 'match' && roomId && playerId) {
+    return <GameBoardPage roomId={roomId} playerId={playerId} onReturnHome={returnHome} onVoltarParaSala={voltarParaSala} />;
+  }
 
-      {!reconnectCandidate && screen === 'join' && (
-        <JoinRoomPage
-          initialRoomId={joinRoomId}
-          onJoined={handleJoined}
-          onCancel={() => setScreen('home')}
-        />
-      )}
-
-      {!reconnectCandidate && screen === 'lobby' && roomId && playerId && (
-        <RoomLobbyPage
-          roomId={roomId}
-          playerId={playerId}
-          onMatchStarted={() => setScreen('match')}
-          onLeftRoom={returnHome}
-        />
-      )}
-
-      {!reconnectCandidate && screen === 'match' && roomId && playerId && (
-        <GameBoardPage roomId={roomId} playerId={playerId} onReturnHome={returnHome} />
-      )}
-    </main>
-  );
+  return <InicioPage onEntrar={handleJoined} onTenhoCodigo={() => { setJoinRoomId(undefined); setScreen('join'); }} />;
 }
 
 export default App;

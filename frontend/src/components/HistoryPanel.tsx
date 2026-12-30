@@ -1,8 +1,10 @@
 import GoodIcon from './goodIcons';
+import Icone from './Icone';
 import type { Good, MatchAction, Player } from '../../../shared/game/types.js';
-import { findGoodById } from '../../../shared/game/rules.ts';
+import { findSeenGood } from '../../../shared/game/rules.ts';
 import { aggregateGoodsForDisplay } from '../utils/aggregateGoods';
-import { colorOf, nameOf } from '../utils/playerDisplay';
+import { colorOf, nameOf, textColor } from '../utils/playerDisplay';
+import { quantos } from '../utils/quantidade';
 
 interface Props {
   actions: MatchAction[];
@@ -23,7 +25,7 @@ function GoodsSummary({ goods, revealIllicitNames }: { goods: Good[]; revealIlli
           {group.goodId ? (
             <GoodIcon goodId={group.goodId} style={{ width: '1.1rem', height: '1.1rem' }} />
           ) : (
-            <span className="contraband-badge" />
+            <Icone nome="contrabando" />
           )}
           {group.name} ×{group.count}
         </span>
@@ -37,8 +39,7 @@ function summaryLine(action: MatchAction, players: Player[]): string {
   switch (action.type) {
     case 'declare': {
       const declaration = payload?.declaration;
-      const good = declaration ? findGoodById(declaration.declaredGoodId) : undefined;
-      return `declarou ${declaration?.quantity ?? '—'} × ${good?.name ?? '—'}.`;
+      return `declarou ${declaration ? quantos(declaration.quantity, declaration.declaredGoodId) : '—'}.`;
     }
     case 'inspect':
       return payload?.honest ? 'foi inspecionado(a) — declaração verdadeira.' : 'foi inspecionado(a) — mentiu e foi multado(a).';
@@ -74,15 +75,15 @@ function ActionDetail({ action, viewerPlayerId }: { action: MatchAction; viewerP
       )}
       {(payload.sheriffPaysToMerchant > 0 || payload.merchantPaysToSheriff > 0) && (
         <p>
-          {payload.sheriffPaysToMerchant > 0 && <span className="gold-badge">Xerife pagou {payload.sheriffPaysToMerchant} </span>}
-          {payload.merchantPaysToSheriff > 0 && <span className="gold-badge">Multa de {payload.merchantPaysToSheriff} </span>}
+          {payload.sheriffPaysToMerchant > 0 && <span><Icone nome="moeda" /> Xerife pagou {payload.sheriffPaysToMerchant} </span>}
+          {payload.merchantPaysToSheriff > 0 && <span><Icone nome="moeda" /> Multa de {payload.merchantPaysToSheriff} </span>}
         </p>
       )}
       {payload.bribeSettlement?.deliveredBagGoodIds?.length > 0 && (
         <>
           <p>Promessas da bolsa cumpridas:</p>
           <GoodsSummary
-            goods={payload.bribeSettlement.deliveredBagGoodIds.map(findGoodById).filter(Boolean) as Good[]}
+            goods={payload.bribeSettlement.deliveredBagGoodIds.map(findSeenGood).filter(Boolean) as Good[]}
             revealIllicitNames={revealIllicitNames}
           />
         </>
@@ -106,7 +107,6 @@ function HistoryPanel({ actions, viewerPlayerId, players }: Props) {
 
   return (
     <div className="panel-ornate history-log">
-      <h3>Histórico</h3>
       {sorted.length === 0 && <p>Nenhum evento ainda.</p>}
       {sorted.map((action, index) => {
         const line = summaryLine(action, players);
@@ -114,7 +114,7 @@ function HistoryPanel({ actions, viewerPlayerId, players }: Props) {
         const showRoundHeader = action.round !== lastRound;
         lastRound = action.round;
         const isOwn = action.playerId === viewerPlayerId;
-        const color = colorOf(players, action.playerId);
+        const color = textColor(colorOf(players, action.playerId));
         const nameSpan = <span style={color ? { color } : undefined}>{nameOf(players, action.playerId)}</span>;
 
         return (

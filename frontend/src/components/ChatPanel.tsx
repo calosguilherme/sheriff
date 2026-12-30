@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage, Player } from '../../../shared/game/types.js';
-import { colorOf } from '../utils/playerDisplay';
+import { colorOf, textColor } from '../utils/playerDisplay';
+import { chamar } from '../utils/api';
 
 interface Props {
   roomId: string;
-  playerId: string;
   messages: ChatMessage[];
   players: Player[];
   onSent: () => void;
@@ -15,7 +15,7 @@ const ROLE_LABELS: Record<'merchant' | 'sheriff', string> = {
   sheriff: 'Xerife',
 };
 
-function ChatPanel({ roomId, playerId, messages, players, onSent }: Props) {
+function ChatPanel({ roomId, messages, players, onSent }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -30,11 +30,7 @@ function ChatPanel({ roomId, playerId, messages, players, onSent }: Props) {
     const trimmed = text.trim();
     if (!trimmed) return;
     setError('');
-    const response = await fetch(`/api/rooms/${roomId}/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ playerId, text: trimmed }),
-    });
+    const response = await chamar(`/${roomId}/chat`, { text: trimmed });
     if (!response.ok) {
       const body = await response.json();
       setError(body.error ?? 'Falha ao enviar mensagem');
@@ -45,11 +41,10 @@ function ChatPanel({ roomId, playerId, messages, players, onSent }: Props) {
   };
 
   return (
-    <aside className="panel-ornate">
-      <h3>Chat da Partida</h3>
+    <div className="panel-ornate">
       <div className="chat-panel__messages" ref={listRef}>
         {messages.map((message) => {
-          const color = colorOf(players, message.playerId);
+          const color = textColor(colorOf(players, message.playerId));
           return (
             <div key={message.id} className={`chat-message--${message.playerRole}`}>
               <strong style={color ? { color } : undefined}>
@@ -76,8 +71,8 @@ function ChatPanel({ roomId, playerId, messages, players, onSent }: Props) {
           Enviar
         </button>
       </div>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-    </aside>
+      {error && <p className="erro-mesa" role="alert">{error}</p>}
+    </div>
   );
 }
 

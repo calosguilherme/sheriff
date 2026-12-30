@@ -1,5 +1,7 @@
 import type { Good } from '../../../shared/game/types.js';
 import GoodIcon from './goodIcons';
+import Icone from './Icone';
+import { findGoodById } from '../../../shared/game/rules.ts';
 import legalFrame from '../assets/cards/legal-frame.png';
 import illegalFrame from '../assets/cards/illegal-frame.png';
 import royalFrame from '../assets/cards/royal-frame.png';
@@ -25,7 +27,7 @@ function GoodCard({ good, selected, small, onClick }: Props) {
     <div
       className={`good-card good-card--${kind}${small ? ' good-card--small' : ''}`}
       onClick={onClick}
-      title={good.description}
+      title={`${good.name}: vale ${good.value}, multa ${good.penalty}`}
       style={{
         backgroundImage: `url(${FRAME_BY_KIND[kind]})`,
         cursor: onClick ? 'pointer' : 'default',
@@ -34,7 +36,7 @@ function GoodCard({ good, selected, small, onClick }: Props) {
     >
       {isRoyal && (
         <span className="good-card__badge" title="Mercadoria Real">
-          👑
+          <Icone nome="coroa" />
         </span>
       )}
 
@@ -45,21 +47,17 @@ function GoodCard({ good, selected, small, onClick }: Props) {
         {good.penalty}
       </span>
 
-      <div className="good-card__illustration-wrap">
-        <div className="good-card__illustration">
-          <GoodIcon goodId={good.id} />
-        </div>
-        <strong className="good-card__name">{good.name}</strong>
+      <div className="good-card__illustration">
+        <GoodIcon goodId={good.id} />
+      </div>
+      <strong className="good-card__name">
+        {good.name}
         {isRoyal && (
           <small className="good-card__royal-note">
-            Conta como {good.royalConvertsToCount}× {good.royalConvertsToGoodId}
+            {good.royalConvertsToCount} × {findGoodById(good.royalConvertsToGoodId!)?.name}
           </small>
         )}
-      </div>
-
-      {good.type === 'illegal' && !isRoyal && (
-        <span className="good-card__contraband-badge contraband-badge" title="Contrabando" />
-      )}
+      </strong>
     </div>
   );
 }

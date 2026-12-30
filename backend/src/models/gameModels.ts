@@ -40,7 +40,8 @@ export function createRoomModel(hostId: string, hostName: string, visibility: Ro
 }
 
 export function getRoomById(roomId: string): Room | undefined {
-  return rooms[roomId];
+  // Object.hasOwn: 'constructor' e parecidos existem em todo objeto e não são salas.
+  return Object.hasOwn(rooms, roomId) ? rooms[roomId] : undefined;
 }
 
 export function listPublicRooms(): Room[] {
