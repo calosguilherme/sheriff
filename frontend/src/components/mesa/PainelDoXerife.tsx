@@ -7,6 +7,8 @@ import { findGoodById } from '../../../../shared/game/rules.ts';
 interface Props {
   target: Player;
   openStuds: 0 | 1 | 2;
+  // Há outra bolsa esperando: dá para largar esta como está e ameaçar a outra.
+  temOutras: boolean;
   ownStance?: FiscalStance;
   partnerStance?: FiscalStance;
   partnerName?: string;
@@ -39,7 +41,7 @@ function Itens({ goodIds }: { goodIds: string[] }) {
   );
 }
 
-function PainelDoXerife({ target, openStuds, ownStance, partnerStance, partnerName, onStuds, onDemand, onDecide }: Props) {
+function PainelDoXerife({ target, openStuds, temOutras, ownStance, partnerStance, partnerName, onStuds, onDemand, onDecide }: Props) {
   const [pedido, setPedido] = useState(Math.min(5, Math.max(1, target.coins)));
   const [podeAbrir, setPodeAbrir] = useState(false);
   useEffect(() => {
@@ -95,6 +97,7 @@ function PainelDoXerife({ target, openStuds, ownStance, partnerStance, partnerNa
       )}
       <p className="painel-mesa__regra">
         {openStuds === 2 ? 'O próximo botão abre a bolsa. Não tem volta.' : 'Todos veem cada botão que você abre. Só o terceiro abre a bolsa.'}
+        {temOutras && <strong> {openStuds === 0 ? 'Ou pegue outra bolsa.' : 'Ou pegue outra bolsa: esta fica desabotoada.'}</strong>}
       </p>
     </div>
   );

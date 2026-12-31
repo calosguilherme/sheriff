@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import GoodCard from './GoodCard';
 import CardBack from './CardBack';
 import Icone from './Icone';
 import Bolsa from './mesa/Bolsa';
+import Fogueira, { estiloNoFogo } from './mesa/Fogueira';
 import MesaDaFase, { COR_PADRAO, type ContextoDaMesa } from './mesa/MesaDaFase';
 import { tocar } from '../som';
 import type { Good, Player } from '../../../shared/game/types.js';
@@ -10,8 +11,8 @@ import type { Good, Player } from '../../../shared/game/types.js';
 const HOVER_REVEAL_MS = 1000;
 
 const TEXTOS = {
-  trash: { vazia: 'Toque numa carta e depois aqui, ou arraste.', armada: 'Toque no fogo para se livrar dela.', contagem: 'no fogo', placa: 'Hora de trocar cartas' },
-  bag: { vazia: 'Toque numa carta e depois aqui, ou arraste.', armada: 'Toque na bolsa para guardar.', contagem: 'na bolsa', placa: 'Agora sim: encha a bolsa' },
+  trash: { vazia: 'Toque numa carta e depois aqui', armada: 'Toque no fogo para jogar a carta.', cheia: 'Toque na carta para tirar do fogo.', contagem: 'no fogo', placa: 'Hora de trocar cartas' },
+  bag: { vazia: 'Toque numa carta e depois aqui', armada: 'Toque na bolsa para guardar.', cheia: '', contagem: 'na bolsa', placa: 'Agora sim: encha a bolsa' },
 };
 
 // Cartas e destino são clicáveis; Enter e espaço fazem o mesmo que o clique.
@@ -39,7 +40,14 @@ interface Props {
   maxCount: number;
   zoneColor?: string;
   revealOnHover?: boolean;
+  // Troca já pedida: as cartas do fogo estão queimando, ou as novas estão chegando à mão.
+  troca?: 'queimando' | 'chegando';
+  // Quantas das últimas cartas da mão acabaram de ser compradas.
+  novas?: number;
+  onQueimou?: () => void;
 }
+
+const VOO_MS = 420;
 
 // A mão fica na frente do jogador; o destino das cartas (a bolsa ou o fogo) fica no meio da mesa de todos.
 function CardPlacementBoard({
@@ -55,6 +63,9 @@ function CardPlacementBoard({
   maxCount,
   zoneColor,
   revealOnHover,
+  troca,
+  novas = 0,
+  onQueimou,
 }: Props) {
   const [armedIndex, setArmedIndex] = useState<number | null>(null);
   const [zoneArmed, setZoneArmed] = useState(false);
@@ -67,6 +78,31 @@ function CardPlacementBoard({
   const hoverTimerRef = useRef<number | null>(null);
   const revealTimeoutOwnerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
+
+  // De onde a carta saiu da mão, para ela voar até o fogo em vez de aparecer lá.
+  const saidaRef = useRef<{ index: number; de: DOMRect } | null>(null);
+  const maoRef = useRef<HTMLDivElement>(null);
+  const zonaRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const saida = saidaRef.current;
+    saidaRef.current = null;
+    const carta = saida && zonaRef.current?.querySelector<HTMLElement>(`[data-carta="${saida.index}"]`);
+    if (!saida || !carta || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const la = carta.getBoundingClientRect();
+    const dx = saida.de.x + saida.de.width / 2 - (la.x + la.width / 2);
+    const dy = saida.de.y + saida.de.height / 2 - (la.y + la.height / 2);
+    // "translate" e "scale" somam com o giro que a carta já tem no fogo.
+    carta.animate([{ translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`, scale: String(saida.de.width / carta.offsetWidth), rotate: '0deg' }, {}], { duration: VOO_MS, easing: 'cubic-bezier(.45,0,.75,.75)' });
+  }, [placedIndices]);
+
+  // Em tela baixa a mesa rola: a queima e depois as cartas novas não podem acontecer fora da vista.
+  useEffect(() => {
+    const palco = troca === 'queimando' ? zonaRef.current : troca === 'chegando' ? maoRef.current : null;
+    if (!palco) return;
+    const { top, bottom } = palco.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) palco.scrollIntoView({ block: 'center' });
+  }, [troca]);
 
   const clearPendingHoverTimer = () => {
     if (hoverTimerRef.current !== null) {
@@ -88,12 +124,16 @@ function CardPlacementBoard({
   }, [placedIndices, revealedIndex]);
 
   const placeIndex = (index: number) => {
-    if (placedIndices.includes(index) || placedIndices.length >= maxCount) return;
+    if (placedIndices.includes(index) || placedIndices.length >= maxCount || troca) return;
+    // Quem arrasta já levou a carta até lá.
+    const naMao = destination === 'trash' && draggedFrom === null && maoRef.current?.querySelector(`[data-carta="${index}"]`);
+    if (naMao) saidaRef.current = { index, de: naMao.getBoundingClientRect() };
     onPlacedIndicesChange([...placedIndices, index]);
-    tocar('carta');
+    tocar(destination === 'trash' ? 'fogo' : 'carta');
   };
 
   const removeFromZone = (index: number) => {
+    if (troca) return;
     if (revealTimeoutOwnerRef.current === index) clearPendingHoverTimer();
     if (revealedIndex === index) setRevealedIndex(null);
     onPlacedIndicesChange(placedIndices.filter((i) => i !== index));
@@ -101,7 +141,7 @@ function CardPlacementBoard({
   };
 
   const handleHandCardClick = (index: number) => {
-    if (suppressNextClickRef.current) return;
+    if (suppressNextClickRef.current || troca) return;
     if (zoneArmed) {
       placeIndex(index);
       setZoneArmed(false);
@@ -111,7 +151,7 @@ function CardPlacementBoard({
   };
 
   const handleZoneClick = () => {
-    if (suppressNextClickRef.current) return;
+    if (suppressNextClickRef.current || troca) return;
     if (armedIndex !== null) {
       placeIndex(armedIndex);
       setArmedIndex(null);
@@ -173,14 +213,44 @@ function CardPlacementBoard({
   const textos = TEXTOS[destination];
   const armada = armedIndex !== null && placedIndices.length < maxCount;
 
+  const contagem = troca === 'queimando' ? 'Queimando...' : troca === 'chegando' ? 'Viraram cinza.' : `${placedIndices.length} de ${maxCount} ${textos.contagem}`;
+  const dica = troca ? '' : armada ? textos.armada : zoneArmed ? 'Agora toque numa carta.' : placedIndices.length === 0 ? <>{textos.vazia}<span className="so-arrastando">, ou arraste</span>.</> : textos.cheia;
+
+  const noDestino = placedIndices.map((index, ordem) => (
+    <div
+      key={`zone-${index}`}
+      data-carta={index}
+      className={`card-slot${revealedIndex === index ? ' card-slot--active' : ''}`}
+      style={destination === 'trash' ? estiloNoFogo(ordem, placedIndices.length) : undefined}
+      draggable={!troca}
+      onDragStart={onZoneCardDragStart(index)}
+      onDragEnd={onDragEndAny}
+      onMouseEnter={() => handleBagCardMouseEnter(index)}
+      onMouseLeave={() => handleBagCardMouseLeave(index)}
+      onClick={(event) => {
+        event.stopPropagation();
+        handleZoneCardClick(index);
+      }}
+    >
+      <div className={`card-slot__inner${revealedIndex === index ? ' card-slot__inner--revealed' : ''}`}>
+        {destination === 'bag' && !(revealOnHover && revealedIndex === index) ? (
+          <CardBack />
+        ) : (
+          <GoodCard good={hand[index]} small />
+        )}
+      </div>
+    </div>
+  ));
+
   const destino = (
     <>
     <div
+      ref={zonaRef}
       className={`mesa__tapete placement-zone placement-zone--${destination}${isZoneDragOver ? ' placement-zone--drag-over' : ''}${
         placedIndices.length === 0 ? ' placement-zone--empty' : ''
-      }${armada || zoneArmed ? ' placement-zone--armada' : ''}`}
+      }${!troca && (armada || zoneArmed) ? ' placement-zone--armada' : ''}`}
       {...comoBotao(handleZoneClick)}
-      aria-label={destination === 'bag' ? 'Bolsa' : 'Fogo: cartas para trocar'}
+      aria-label={destination === 'bag' ? 'Bolsa' : 'Fogueira: cartas para trocar'}
       onDragOver={(event) => {
         if (draggedFrom !== 'hand') return;
         event.preventDefault();
@@ -199,38 +269,14 @@ function CardPlacementBoard({
           <Bolsa cor={zoneColor ?? COR_PADRAO} abertos={3} />
         </span>
       )}
-      <span className="placement-zone__counter">
-        {placedIndices.length} de {maxCount} {textos.contagem}
-      </span>
-      {placedIndices.length === 0 || armada ? <span>{armada ? textos.armada : zoneArmed ? 'Agora toque numa carta.' : textos.vazia}</span> : null}
-      {placedIndices.length > 0 && (
-        <span className="placement-zone__cartas">
-        {placedIndices.map((index) => (
-          <div
-            key={`zone-${index}`}
-            className={`card-slot${revealedIndex === index ? ' card-slot--active' : ''}`}
-            draggable
-            onDragStart={onZoneCardDragStart(index)}
-            onDragEnd={onDragEndAny}
-            onMouseEnter={() => handleBagCardMouseEnter(index)}
-            onMouseLeave={() => handleBagCardMouseLeave(index)}
-            onClick={(event) => {
-              event.stopPropagation();
-              handleZoneCardClick(index);
-            }}
-          >
-            <div className={`card-slot__inner${revealedIndex === index ? ' card-slot__inner--revealed' : ''}`}>
-              {destination === 'bag' && !(revealOnHover && revealedIndex === index) ? (
-                <CardBack />
-              ) : (
-                <GoodCard good={hand[index]} small />
-              )}
-            </div>
-            {destination === 'trash' && <Icone nome="descarte" className="card-slot__fogo" />}
-          </div>
-        ))}
-        </span>
+      <span className="placement-zone__counter" role="status">{contagem}</span>
+      {destination === 'trash' && (
+        <Fogueira quantas={placedIndices.length} queimando={troca === 'queimando'} onQueimou={() => onQueimou?.()}>
+          {noDestino}
+        </Fogueira>
       )}
+      {dica || destination === 'trash' ? <span className="placement-zone__dica">{dica}</span> : null}
+      {destination === 'bag' && placedIndices.length > 0 && <span className="placement-zone__cartas">{noDestino}</span>}
     </div>
     {/* As duas etapas usam a mesma mão e o mesmo gesto: a placa marca a virada de uma para a outra. */}
     <p className={`placa-da-etapa placa-da-etapa--${destination}`}>
@@ -248,7 +294,8 @@ function CardPlacementBoard({
           <p>{regra}</p>
         </div>
         <div
-          className={`placement-hand-row${isHandDragOver ? ' placement-hand-row--drag-over' : ''}`}
+          ref={maoRef}
+          className={`placement-hand-row${troca ? ' placement-hand-row--parada' : ''}${isHandDragOver ? ' placement-hand-row--drag-over' : ''}`}
           style={{ '--cartas': availableIndices.length } as CSSProperties}
           onDragOver={(event) => {
             if (draggedFrom !== 'zone') return;
@@ -262,19 +309,22 @@ function CardPlacementBoard({
             if (draggedFrom === 'zone' && draggedIndex !== null) removeFromZone(draggedIndex);
           }}
         >
-          {availableIndices.map((index) => (
+          {availableIndices.map((index, ordem) => (
             <div
               key={`hand-${index}`}
-              draggable
+              data-carta={index}
+              draggable={!troca}
+              style={{ '--ordem': ordem - (availableIndices.length - novas) } as CSSProperties}
               onDragStart={onHandDragStart(index)}
               onDragEnd={onDragEndAny}
               onClick={() => handleHandCardClick(index)}
-              className={`carta-na-mao${armedIndex === index ? ' carta-na-mao--escolhida' : ''}`}
+              className={`carta-na-mao${armedIndex === index ? ' carta-na-mao--escolhida' : ''}${ordem >= availableIndices.length - novas ? ' carta-na-mao--nova' : ''}`}
               aria-pressed={armedIndex === index}
               aria-label={hand[index].name}
               {...comoBotao(() => handleHandCardClick(index))}
             >
               <GoodCard good={hand[index]} selected={armedIndex === index} />
+              {ordem >= availableIndices.length - novas && <CardBack />}
             </div>
           ))}
           {availableIndices.length === 0 && <p>Nenhuma carta na mão.</p>}

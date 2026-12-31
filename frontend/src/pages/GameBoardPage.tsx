@@ -36,6 +36,7 @@ function GameBoardPage({ roomId, playerId, onReturnHome, onVoltarParaSala }: Pro
   const [error, setError] = useState('');
   const [voteError, setVoteError] = useState('');
   const [aba, setAba] = useState<Aba | null>(null);
+  const [trocando, setTrocando] = useState(false);
   const [barracaAberta, setBarracaAberta] = useState<string | undefined>();
   const fecharCaderno = useCallback(() => setAba(null), []);
 
@@ -193,7 +194,7 @@ function GameBoardPage({ roomId, playerId, onReturnHome, onVoltarParaSala }: Pro
             <SheriffPhasePage mesa={mesa} />
           ) : (
             // Cada fase começa sem nenhuma carta escolhida.
-            <MerchantPhasePage key={match.phase} mesa={mesa} player={player} onAction={loadRoom} />
+            <MerchantPhasePage key={trocando ? 'transaction' : match.phase} mesa={mesa} player={player} onAction={loadRoom} onTrocando={setTrocando} />
           )}
         </main>
         {aba && (

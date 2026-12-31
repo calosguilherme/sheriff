@@ -55,9 +55,28 @@ export const SONS = {
     chiado(s, s.t, 700, 0.22, 0.5, 0.6);
     chiado(s, s.t + 0.08, 1100, 0.18, 0.3, 0.7);
   },
+  // Bolsa solta na mesa e outra puxada: um baque surdo e depois o pano.
+  largar: (s: Saida) => {
+    tom(s, s.t, 150, 62, 0.13, 0.75);
+    chiado(s, s.t, 420, 0.09, 0.5, 0.7);
+    chiado(s, s.t + 0.2, 800, 0.2, 0.45, 0.6);
+    chiado(s, s.t + 0.27, 1200, 0.15, 0.28, 0.7);
+  },
   carta: (s: Saida) => {
     chiado(s, s.t, 2600, 0.07, 0.5, 0.7);
     tom(s, s.t + 0.05, 190, 120, 0.05, 0.3);
+  },
+  // Carta caindo na fogueira: o sopro das chamas e uns estalos de lenha.
+  fogo: (s: Saida) => {
+    chiado(s, s.t, 2600, 0.07, 0.4, 0.7);
+    chiado(s, s.t + 0.3, 480, 0.4, 0.55, 0.5);
+    for (let i = 0; i < 4; i += 1) chiado(s, s.t + 0.34 + Math.random() * 0.35, 1800 + Math.random() * 2200, 0.02, 0.45, 2.5);
+  },
+  // As cartas queimando: o fogo cresce e estala enquanto o papel some.
+  queimar: (s: Saida, quantas = 1) => {
+    const dura = 1.9 + quantas * 0.14;
+    for (let i = 0; i < 5; i += 1) chiado(s, s.t + i * 0.32, 340 + i * 40, 0.75, 0.42 - i * 0.05, 0.5);
+    for (let i = 0; i < 10 + quantas * 3; i += 1) chiado(s, s.t + 0.1 + Math.random() * dura, 1500 + Math.random() * 3200, 0.018 + Math.random() * 0.02, 0.2 + Math.random() * 0.35, 2.5);
   },
   moeda: (s: Saida, quantas = 3) => {
     for (let i = 0; i < Math.min(5, Math.max(1, quantas)); i += 1) {

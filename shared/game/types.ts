@@ -100,6 +100,8 @@ export interface Match {
   fiscalPairings?: string[][];
   fiscalRoundIndex?: number;
   bagInHand?: BagInHand;
+  // Bolsas que o Xerife largou desabotoadas: quantos botões ficaram abertos em cada uma, à vista de todos.
+  looseStuds?: Record<string, 1 | 2>;
   spoils?: { gold: number; goods: Good[] };
   pendingFiscalDecisions?: Record<string, Record<string, FiscalStance>>;
 }

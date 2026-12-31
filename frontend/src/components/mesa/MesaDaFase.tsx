@@ -178,23 +178,26 @@ function MesaDaFase(props: Props) {
         </button>
       );
     }
-    const bolsa = <Bolsa cor={player.color ?? COR_PADRAO} abertos={resultadoDe(player)?.type === 'inspect' ? 3 : 0} />;
-    const classe = `lugar__peca${foraDoLugar ? ' lugar__peca--fora' : ''}`;
+    // Bolsa que o Xerife largou sem abrir: volta ao lugar com os botões do jeito que ficaram.
+    const largada = (!resultadoDe(player) && match.looseStuds?.[player.id]) || 0;
+    const estado = largada ? `, ${largada} de 3 botões abertos` : '';
+    const bolsa = <Bolsa cor={player.color ?? COR_PADRAO} abertos={resultadoDe(player)?.type === 'inspect' ? 3 : largada} />;
+    const classe = `lugar__peca${foraDoLugar ? ' lugar__peca--fora' : ''}${largada ? ' lugar__peca--largada' : ''}`;
     if (podePegar?.(player)) {
       return (
-        <button type="button" className={`${classe} lugar__peca--pegar`} disabled={foraDoLugar} onClick={() => onPegar?.(player.id)} aria-label={`Pegar a bolsa de ${player.name}`}>
+        <button type="button" className={`${classe} lugar__peca--pegar`} disabled={foraDoLugar} onClick={() => onPegar?.(player.id)} aria-label={`Pegar a bolsa de ${player.name}${estado}`}>
           {bolsa}
         </button>
       );
     }
     if (conteudoAoEspiar(player)) {
       return (
-        <button type="button" className={`${classe} lugar__peca--ver`} {...aoEspiar(player.id)} aria-label={`Ver a bolsa de ${player.name}`}>
+        <button type="button" className={`${classe} lugar__peca--ver`} {...aoEspiar(player.id)} aria-label={`Ver a bolsa de ${player.name}${estado}`}>
           {bolsa}
         </button>
       );
     }
-    return <span className={classe}>{bolsa}</span>;
+    return <span className={classe} {...(largada ? { role: 'img', 'aria-label': `Bolsa de ${player.name}${estado}` } : {})}>{bolsa}</span>;
   };
 
   return (

@@ -137,6 +137,15 @@
 .xerife-em-pe { display: block; width: 100%; }
 .lugar__peca--pegar { cursor: grab; }
 .lugar__peca--pegar:hover:not(:disabled) { background: none; transform: translateY(-5px) rotate(-3deg); }
+/* As bolsas que dá para pegar balançam de leve, cada uma no seu tempo. */
+.lugar__peca--pegar:not(:disabled) .bolsa { transform-origin: 50% 12%; animation: balanco 2.8s ease-in-out infinite; }
+.lugar:nth-of-type(2n) .lugar__peca--pegar .bolsa { animation-delay: -0.9s; }
+.lugar:nth-of-type(3n) .lugar__peca--pegar .bolsa { animation-delay: -1.8s; }
+@keyframes balanco { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
+/* Largada com botão aberto: segue ameaçada, e a mesa toda vê. */
+.lugar__peca--largada:not(.lugar__peca--fora) .bolsa { filter: drop-shadow(0 0 3px #ffb35c) drop-shadow(0 0 7px #ff7a2a); }
+.mesa__troca { display: inline-block; padding: 0.15rem 0.8rem; background: #fffaf0; color: var(--tinta); border-radius: 4px; animation: balao 0.22s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.painel-mesa__largada { margin: 0; text-align: center; font-weight: bold; color: #ffc07a; }
 .lugar__peca--fora, .lugar__peca--fora:disabled { opacity: 0.16; }
 .lugar__nome { grid-area: tabuleiro; align-self: end; z-index: 2; display: flex; align-items: center; gap: 0.45rem; max-width: 96%; margin-bottom: -0.45em; padding: 0.08rem 0.5rem; background: linear-gradient(100deg, var(--papel), #f7edd3 45%, var(--papel-sombra)); color: var(--tinta); border: 0; outline: 2px solid #e3b23c; box-shadow: 0 0 0 3px #2b170c; border-radius: 2px; font-size: max(0.84rem, 0.85em); }
 .mesa__tampo--sala .lugar__nome { align-self: center; margin: 0.35rem 0 0.2rem; font-size: 0.98rem; }
@@ -389,9 +398,43 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
 .carta-na-mao--escolhida .good-card { box-shadow: 0 0 0 4px #fff3cf, 0 12px 18px rgba(0, 0, 0, 0.6); }
 .placement-zone { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 0.8rem; min-height: 0; padding: 0 7%; border: 0; color: #fff1d3; text-align: center; }
 .placement-zone--empty { font-style: normal; color: #fff1d3; }
-.placement-zone--trash { animation: none; background: radial-gradient(ellipse at 50% 60%, #e0681f 0, #a5330f 32%, #4a1508 68%, #1f0a05 100%); box-shadow: 0 0 0 5px #1c100a, 0 0 0 8px #6b5a4c, 0 0 60px rgba(235, 110, 30, 0.35); }
-.placement-zone--trash::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse at 50% 60%, rgba(255, 196, 92, 0.75), transparent 45%); animation: brasa 2.6s ease-in-out infinite; pointer-events: none; }
-@keyframes brasa { 50% { opacity: 0.45; } }
+.placement-zone--trash { animation: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.6rem; padding: 0 5%; background: radial-gradient(ellipse at 50% 58%, #5a2a14 0, #38180c 45%, #1f0d07 100%); box-shadow: 0 0 0 5px #1c100a, 0 0 0 8px #6b5a4c, 0 0 60px rgba(235, 110, 30, 0.35); }
+.placement-zone--trash .placement-zone__counter { justify-self: end; }
+.placement-zone__dica { min-width: 0; line-height: 1.25; }
+.placement-zone--trash .placement-zone__dica { justify-self: start; max-width: 7.2rem; }
+
+/* A fogueira: medidas em % de uma cena de 353 por 250, a mesma de fogo.ts. */
+/* Um pouco acima do meio, para o tabuleiro de quem joga não tapar as pedras. */
+.placement-zone > .fogueira { position: relative; z-index: 1; top: calc(var(--fogo) * -0.095); display: block; width: var(--fogo); aspect-ratio: 353 / 250; container-type: inline-size; pointer-events: none; }
+.mesa__tampo { --fogo: calc(var(--u) * 20); }
+.fogueira > * { position: absolute; }
+.fogueira__clarao { inset: -14% -52% -20%; border-radius: 50%; background: radial-gradient(ellipse at 50% 62%, rgba(255, 170, 70, 0.62), rgba(226, 92, 22, 0.3) 34%, transparent 66%); mix-blend-mode: screen; opacity: var(--clarao, 0.62); }
+.fogueira__reserva { inset: 0; width: 100%; height: 100%; display: none; }
+.fogueira--sem-chama .fogueira__reserva { display: block; }
+.fogueira--sem-chama .fogueira__chama { display: none; }
+.fogueira__chama--tras { z-index: 1; left: 9.5%; top: 0.8%; width: 81%; height: 78%; }
+.fogueira__lenha, .fogueira__pedras { left: 0; top: 58.9%; width: 100%; height: auto; }
+.fogueira__lenha { z-index: 2; }
+.fogueira__cartas { z-index: 3; inset: 0; --carta: 20.7cqw; }
+.fogueira__papel, .fogueira__faiscas { left: -17%; top: -36%; width: 134%; height: 136%; }
+.fogueira__papel { z-index: 4; }
+.fogueira__chama--frente { z-index: 5; left: 10.7%; top: 47.2%; width: 78.6%; height: 37.6%; }
+.fogueira__pedras { z-index: 6; }
+.fogueira__faiscas { z-index: 7; }
+.fogueira .card-slot { position: absolute; margin: 0; translate: -50% -50%; cursor: pointer; pointer-events: auto; transition: left 0.2s, top 0.2s, rotate 0.2s, opacity 1.2s; }
+.fogueira .good-card { --carta: inherit; width: var(--carta); filter: brightness(1.06) saturate(1.1); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
+.fogueira .card-slot__inner { animation: none; }
+.card-slot--sumindo { opacity: 0; }
+
+/* Cartas compradas depois da troca: chegam viradas, da mesa para a mão, e se mostram. */
+.placement-hand-row--parada .carta-na-mao { cursor: default; }
+.carta-na-mao--nova { position: relative; animation: chegar 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--ordem) * 0.1s) both; }
+.carta-na-mao--nova .card-back { position: absolute; top: 0; left: 0; --carta: inherit; width: var(--carta); animation: virar 0.24s ease-in calc(var(--ordem) * 0.1s + 0.48s) both; }
+.carta-na-mao--nova .good-card { animation: mostrar 0.24s ease-out calc(var(--ordem) * 0.1s + 0.72s) both; }
+@keyframes chegar { from { opacity: 0; transform: translateY(-12rem) rotate(14deg) scale(0.5); } 30% { opacity: 1; } }
+@keyframes virar { to { transform: scaleX(0); visibility: hidden; } }
+@keyframes mostrar { from { transform: scaleX(0); } }
+
 .placement-zone > * { position: relative; }
 .placement-zone--drag-over, .placement-zone--armada { outline: 4px dashed #fff3cf; outline-offset: -9px; }
 .placement-zone--trash, .placement-zone--trash .placement-zone__counter { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
@@ -401,8 +444,6 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
 .placement-zone__cartas .card-slot { flex: 0 1 calc(var(--carta) + 0.4rem); min-width: 0; margin: 0; justify-content: flex-start; cursor: pointer; }
 .placement-zone__cartas .card-slot:last-child { flex: 0 0 var(--carta); }
 .placement-zone__cartas .good-card, .placement-zone__cartas .card-back { --carta: inherit; width: var(--carta); }
-.placement-zone--trash .card-slot__inner { animation: none; box-shadow: 0 0 14px 4px rgba(255, 150, 50, 0.7); }
-.card-slot__fogo { position: absolute; top: -0.8rem; left: calc(var(--carta) - 1.1rem); width: 1.9rem; height: 1.9rem; pointer-events: none; }
 .card-back { aspect-ratio: 211 / 336; border: 0; border-radius: 6px; background: #7a4522; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); }
 .card-back svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
 
@@ -522,7 +563,6 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
   .placement-zone > .placement-zone__counter { max-width: none; font-size: 0.85rem; }
   .placement-zone__bolsa { width: 17cqh; }
   .placement-zone__cartas { --carta: 13cqh; max-width: 100%; }
-  .card-slot__fogo { width: 1.3rem; height: 1.3rem; top: -0.5rem; left: calc(var(--carta) - 0.8rem); }
   .mao__texto p { margin: 0; font-size: 0.9rem; line-height: 1.2; }
   .falas { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0 -0.4rem; padding: 0.1rem 0.4rem; }
   .falas__botao { flex-shrink: 0; min-height: 2.4rem; }
@@ -564,6 +604,24 @@ body { min-height: 100vh; background: radial-gradient(ellipse 80% 70% at 50% 30%
   .placar__tabela .placar__total { font-size: 1.4rem; }
   .placar__total svg { inset: 0 -4%; width: 108%; }
   .placar__bolsa { width: 1.3rem; margin-right: 0.25rem; }
+}
+/* Com o dedo não dá para arrastar carta: a dica não promete isso. */
+@media (pointer: coarse) { .so-arrastando { display: none; } }
+/* Tela em pé: a contagem em cima da fogueira e a dica embaixo, no vão entre os tabuleiros. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .mesa__tampo { --fogo: min(56cqw, 48cqh); }
+  .placement-zone--trash { display: flex; flex-direction: column; gap: 0; padding: 0 0.4rem; }
+  .placement-zone > .fogueira { top: 0; }
+  .fogueira__clarao { inset: -14% -20% -20%; }
+  .placement-zone--trash .placement-zone__dica { max-width: 9.2rem; }
+}
+/* Mesa baixinha: só cabe um texto. Fogo vazio pede a dica; com cartas, vale a contagem. */
+@container (max-height: 380px) and (max-aspect-ratio: 13 / 10) {
+  .placement-zone--trash.placement-zone--empty .placement-zone__counter:has(~ .placement-zone__dica:not(:empty)),
+  .placement-zone--trash:not(.placement-zone--empty) .placement-zone__dica { display: none; }
+  .placement-zone--trash.placement-zone--empty .placement-zone__dica { order: -1; font-size: 0.85rem; line-height: 1.15; }
+  .placement-zone > .fogueira { width: 41cqh; }
+  .so-arrastando { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mesa *, .mesa__tampo--aperto .mesa__tapete, .placar *, .bolsa * { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }

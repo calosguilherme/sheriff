@@ -6,6 +6,8 @@ import { enviar } from '../../utils/api';
 interface Props {
   roomId: string;
   player: Player;
+  // Botões que o Xerife deixou abertos ao largar a bolsa deste jogador.
+  botoesLargados?: 1 | 2;
   settings: RoomSettings;
   sheriffNames: string[];
   onAction: () => void;
@@ -22,7 +24,7 @@ function indicesOfertados(player: Player): number[] {
   });
 }
 
-function OfertaDoMercador({ roomId, player, settings, sheriffNames, onAction }: Props) {
+function OfertaDoMercador({ roomId, player, botoesLargados, settings, sheriffNames, onAction }: Props) {
   const [oferta, setOferta] = useState<Oferta>(() => ({
     ouro: player.bribe?.gold ?? 0,
     daBarraca: indicesOfertados(player),
@@ -47,6 +49,11 @@ function OfertaDoMercador({ roomId, player, settings, sheriffNames, onAction }: 
 
   return (
     <div className="painel-mesa">
+      {botoesLargados && (
+        <p className="painel-mesa__largada" role="status">
+          {botoesLargados === 2 ? 'Sua bolsa está a um botão de abrir.' : 'Sua bolsa ficou com um botão aberto.'} Ainda dá tempo de oferecer.
+        </p>
+      )}
       {demanda !== undefined && !demandaPaga && (
         <div className="bilhete" role="status">
           <span>
@@ -67,7 +74,7 @@ function OfertaDoMercador({ roomId, player, settings, sheriffNames, onAction }: 
         }}
         acao={
           <button type="button" className="botao-mesa botao-mesa--forte" disabled={enviada || (vazia && !player.bribe)} onClick={() => oferecer(oferta)}>
-            {enviada ? 'Oferta na mesa' : vazia ? 'Retirar a oferta' : 'Pôr a oferta na mesa'}
+            {enviada ? 'Oferta na mesa' : vazia && player.bribe ? 'Retirar a oferta' : 'Pôr a oferta na mesa'}
           </button>
         }
       />

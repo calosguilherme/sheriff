@@ -67,6 +67,7 @@ const INVALID_BRIBE_ERROR = 'Esse suborno não vale. Ofereça só moedas e carta
 function releaseBag(match: Match, target: Player): void {
   target.demand = undefined;
   if (match.bagInHand?.targetPlayerId === target.id) match.bagInHand = undefined;
+  delete match.looseStuds?.[target.id];
 }
 
 function getMatchAndPlayer(roomId: string, playerId: string) {
@@ -211,7 +212,7 @@ export function startMatch(roomId: string): { success: boolean; error?: string; 
 
   room.started = true;
   room.currentMatch = {
-    id: `match-${Date.now()}`,
+    id: `match-${room.id}-${Date.now()}`,
     round: 1,
     phase: 'transaction',
     sheriffIds,
@@ -417,19 +418,26 @@ function findPendingTarget(roomId: string, sheriffId: string, targetPlayerId: st
   return { room, match, target } as const;
 }
 
-// O Xerife pega uma bolsa e abre ou fecha botões à vista da mesa. Não decide nada.
+// O Xerife pega uma bolsa e abre ou fecha botões à vista da mesa. Não decide nada. Sem dizer quantos botões,
+// ele só pega a bolsa, do jeito que ela estava. A que sai da mão volta para o dono como ficou.
 export function handleBag(
   roomId: string,
   sheriffId: string,
   targetPlayerId: string,
-  openStuds: number,
+  openStuds?: number,
 ): { success: boolean; error?: string; room?: Room } {
   const found = findPendingTarget(roomId, sheriffId, targetPlayerId);
   if ('error' in found) return { success: false, error: found.error };
-  if (openStuds !== 0 && openStuds !== 1 && openStuds !== 2) {
+  const { match } = found;
+  const inHand = match.bagInHand;
+  const loose = (match.looseStuds ??= {});
+  const studs = openStuds ?? (inHand?.targetPlayerId === targetPlayerId ? inHand.openStuds : loose[targetPlayerId] ?? 0);
+  if (studs !== 0 && studs !== 1 && studs !== 2) {
     return { success: false, error: 'O terceiro botão só abre com a decisão de inspecionar.' };
   }
-  found.match.bagInHand = { targetPlayerId, openStuds };
+  if (inHand && inHand.targetPlayerId !== targetPlayerId && inHand.openStuds > 0) loose[inHand.targetPlayerId] = inHand.openStuds as 1 | 2;
+  delete loose[targetPlayerId];
+  match.bagInHand = { targetPlayerId, openStuds: studs };
   return { success: true, room: found.room };
 }
 
@@ -1104,6 +1112,15 @@ export function autoResolveBots(roomId: string): void {
 
 // Espera antes de cada passo do bot Xerife. Dá tempo de o mercador ver o pedido e responder.
 const BOT_STEP_MS = [2500, 6000, 4000, 4000];
+// Chance de o bot, a cada botão, largar a bolsa aberta e ir ameaçar outra. Cada bolsa é largada uma vez só.
+const BOT_BLUFF_CHANCE = 0.3;
+// O que o bot acha de cada bolsa da rodada: ele larga e volta com o mesmo palpite.
+const botViews = new WeakMap<Match, Map<string, { hunch: number; bluffed: boolean }>>();
+function viewsOf(match: Match) {
+  if (!botViews.has(match)) botViews.set(match, new Map());
+  return botViews.get(match)!;
+}
+const bagKey = (match: Match, targetId: string) => `${match.round}:${targetId}`;
 
 // Que bolsa espera por um bot, e quais bots decidem sobre ela. Com um Fiscal de carne e osso na dupla,
 // é a pessoa quem escolhe a bolsa; o bot só opina sobre a que está na mão dela.
@@ -1131,21 +1148,26 @@ function callBotSheriff(room: Room): void {
   const pending = pendingForBots(room);
   if (!pending) return;
   const { bots, target } = pending;
-  if (match.bagInHand?.targetPlayerId !== target.id) handleBag(room.id, bots[0].id, target.id, 0);
+  if (match.bagInHand?.targetPlayerId !== target.id) handleBag(room.id, bots[0].id, target.id);
   // Um palpite por bolsa: duas situações iguais nem sempre terminam igual, e o preço não muda no meio.
-  scheduleBotStep(room.id, match.id, target.id, 0, Math.random() * 4 - 2);
+  const views = viewsOf(match);
+  const key = bagKey(match, target.id);
+  const returning = Boolean(views.get(key)?.bluffed);
+  if (!returning) views.set(key, { hunch: Math.random() * 4 - 2, bluffed: false });
+  scheduleBotStep(room.id, match.id, target.id, returning ? match.bagInHand!.openStuds + 1 : 0);
 }
 
-function scheduleBotStep(roomId: string, matchId: string, targetId: string, step: number, hunch: number): void {
+function scheduleBotStep(roomId: string, matchId: string, targetId: string, step: number): void {
   scheduleTimer(`${matchId}:bot`, BOT_STEP_MS[step], () => {
-    takeBotStep(roomId, matchId, targetId, step, hunch);
+    takeBotStep(roomId, matchId, targetId, step);
     notifyRoomChanged(roomId);
   });
 }
 
-// Pede um preço, abre dois botões à vista da mesa e só então decide. Aceita o suborno no instante em que
+// Pede um preço, abre dois botões à vista da mesa e só então decide; às vezes larga a bolsa aberta, ameaça
+// outra e volta. Aceita o suborno no instante em que
 // a oferta vale mais do que ele espera ganhar abrindo.
-function takeBotStep(roomId: string, matchId: string, targetId: string, step: number, hunch: number): void {
+function takeBotStep(roomId: string, matchId: string, targetId: string, step: number): void {
   const room = getRoomById(roomId);
   const match = room?.currentMatch;
   if (!room || !match || match.id !== matchId || match.finished || match.phase !== 'inspection') return;
@@ -1154,7 +1176,8 @@ function takeBotStep(roomId: string, matchId: string, targetId: string, step: nu
 
   const { bots, target } = pending;
   const alone = bots.length === match.sheriffIds.length;
-  const gain = ganhoEmAbrir(target, match.actions) + hunch;
+  const view = viewsOf(match).get(bagKey(match, targetId))!;
+  const gain = ganhoEmAbrir(target, match.actions) + view.hunch;
   // Palavra dada: quem paga o que o bot pediu passa, mesmo que a oferta o deixe mais desconfiado.
   const price = (alone ? target.demand : undefined) ?? Math.max(gain, 0) + 1;
   const offer = valorDaOferta(target, match.actions);
@@ -1168,10 +1191,20 @@ function takeBotStep(roomId: string, matchId: string, targetId: string, step: nu
   };
 
   if (offer >= price) return decide('letPass', true);
-  if (gain <= 0 || step === BOT_STEP_MS.length - 1) return decide(gain > 0 ? 'inspect' : 'letPass', false);
+  if (gain <= 0) return decide('letPass', false);
+  if (alone && step > 1 && !view.bluffed && Math.random() < BOT_BLUFF_CHANCE) {
+    const others = activeMerchants(room).filter((merchant) => merchant.id !== targetId && !merchant.isReady && merchant.declaration);
+    const next = others.find((merchant) => !viewsOf(match).has(bagKey(match, merchant.id))) ?? others[0];
+    if (next) {
+      view.bluffed = true;
+      handleBag(roomId, bots[0].id, next.id);
+      return autoResolveBots(roomId);
+    }
+  }
+  if (step === BOT_STEP_MS.length - 1) return decide('inspect', false);
   if (step === 0 && alone && target.coins > 0) demandBribe(roomId, bots[0].id, targetId, Math.min(target.coins, Math.ceil(price)));
   if (step > 0 && alone) handleBag(roomId, bots[0].id, targetId, step);
-  scheduleBotStep(roomId, matchId, targetId, step + 1, hunch);
+  scheduleBotStep(roomId, matchId, targetId, step + 1);
 }
 
 // Oferta nova faz o bot da dupla de Fiscais pensar de novo, se a pessoa ainda não decidiu.
